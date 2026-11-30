@@ -151,6 +151,100 @@ function createTwin(containerEl) {
   ground.position.y = -0.01;
   scene.add(ground);
 
+  // ---------- 바닥 타일 (시뮬레이션 라인 트랙): 맵 칸 (ix, iy) = 중심 (ix*FLOOR_CELL, iy*FLOOR_CELL) cm ----------
+  const FLOOR_CELL = 5, FLOOR_MAX = 8000;
+  const TILE_COL = { black: 0x141414, white: 0xeef1f4 };
+  const tileGeo = track(new THREE.PlaneGeometry(FLOOR_CELL * S, FLOOR_CELL * S));
+  tileGeo.rotateX(-Math.PI / 2);
+  const tileMat = track(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const tiles = new THREE.InstancedMesh(tileGeo, tileMat, FLOOR_MAX);
+  tiles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  tiles.setColorAt(0, new THREE.Color(0xffffff));   // instanceColor를 미리 만들어 셰이더가 다시 컴파일되지 않게
+  tiles.count = 0;
+  tiles.frustumCulled = false;
+  tiles.position.y = 0.015;
+  scene.add(tiles);
+  const tileKeys = [], tileIdx = new Map();
+  const tileM4 = new THREE.Matrix4(), tileCol = new THREE.Color();
+  function setFloorTile(ix, iy, color) {
+    const key = ix + ',' + iy;
+    let i = tileIdx.get(key);
+    if (color !== 'black' && color !== 'white') {          // 지우기: 마지막 칸을 빈자리로 옮긴다
+      if (i === undefined) return;
+      const last = tiles.count - 1;
+      if (i !== last) {
+        tiles.getMatrixAt(last, tileM4); tiles.setMatrixAt(i, tileM4);
+        tiles.getColorAt(last, tileCol); tiles.setColorAt(i, tileCol);
+        tileKeys[i] = tileKeys[last]; tileIdx.set(tileKeys[i], i);
+      }
+      tileKeys.pop(); tileIdx.delete(key); tiles.count = last;
+    } else {
+      if (i === undefined) {
+        if (tiles.count >= FLOOR_MAX) return;
+        i = tiles.count++;
+        tileKeys[i] = key; tileIdx.set(key, i);
+        tileM4.makeTranslation(ix * FLOOR_CELL * S, 0, -iy * FLOOR_CELL * S);
+        tiles.setMatrixAt(i, tileM4);
+      }
+      tiles.setColorAt(i, tileCol.setHex(TILE_COL[color]));
+    }
+    tiles.instanceMatrix.needsUpdate = true;
+    if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
+  }
+  function clearFloor() { tiles.count = 0; tileKeys.length = 0; tileIdx.clear(); }
+  function setFloorVisible(v) { tiles.visible = !!v; if (!v) floorCursor.visible = false; }
+
+  // 바닥 칠하기 모드: 왼쪽 버튼(한 손가락)으로 칸을 칠하고, 화면 돌리기는 오른쪽 버튼·두 손가락으로
+  const floorCursor = new THREE.LineLoop(
+    track(new THREE.BufferGeometry().setFromPoints([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) =>
+      new THREE.Vector3(a * FLOOR_CELL * S / 2, 0, b * FLOOR_CELL * S / 2)))),
+    track(new THREE.LineBasicMaterial({ color: 0xffb020 })));
+  floorCursor.position.y = 0.06;
+  floorCursor.visible = false;
+  scene.add(floorCursor);
+  let floorEdit = null, painting = false, lastCell = '';
+  const origLeft = controls.mouseButtons.LEFT, origOne = controls.touches.ONE;
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), floorHit = new THREE.Vector3();
+  function cellFromEvent(e) {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    if (!ray.ray.intersectPlane(floorPlane, floorHit)) return null;
+    const x = floorHit.x / S, y = -floorHit.z / S;
+    return { ix: Math.round(x / FLOOR_CELL), iy: Math.round(y / FLOOR_CELL) };
+  }
+  function showCursor(c) {
+    floorCursor.visible = !!c;
+    if (c) floorCursor.position.set(c.ix * FLOOR_CELL * S, 0.06, -c.iy * FLOOR_CELL * S);
+  }
+  renderer.domElement.addEventListener('pointerdown', e => {
+    if (!floorEdit || e.button !== 0) return;
+    const c = cellFromEvent(e); if (!c) return;
+    painting = true; lastCell = c.ix + ',' + c.iy; showCursor(c);
+    floorEdit(c.ix, c.iy, 'down');
+  });
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (!floorEdit) return;
+    const c = cellFromEvent(e); showCursor(c);
+    if (!painting || !c) return;
+    const k = c.ix + ',' + c.iy;
+    if (k !== lastCell) { lastCell = k; floorEdit(c.ix, c.iy, 'move'); }
+  });
+  const endPaint = () => { painting = false; };
+  renderer.domElement.addEventListener('pointerup', endPaint);
+  renderer.domElement.addEventListener('pointercancel', endPaint);
+  renderer.domElement.addEventListener('pointerleave', () => { endPaint(); floorCursor.visible = false; });
+  // cb(ix, iy, 'down'|'move') 또는 null(끄기)
+  function setFloorEdit(cb) {
+    floorEdit = typeof cb === 'function' ? cb : null;
+    painting = false;
+    controls.mouseButtons.LEFT = floorEdit ? -1 : origLeft;
+    controls.touches.ONE = floorEdit ? -1 : origOne;
+    renderer.domElement.style.cursor = floorEdit ? 'crosshair' : '';
+    if (!floorEdit) floorCursor.visible = false;
+  }
+
   // ---------- helpers ----------
   const emissiveMats = []; // {mat, base}
   function stdMat(color, opts = {}) {
@@ -888,6 +982,7 @@ function createTwin(containerEl) {
     }
     for (const sd of Object.values(sides)) sd.links.dispose();
     walls.dispose();
+    tiles.dispose();
     pathGeo.dispose();
     renderer.dispose();
     renderer.domElement.remove();
@@ -898,6 +993,7 @@ function createTwin(containerEl) {
     setState, resize, dispose,
     addPathPoint, clearPath, addObstacle, clearObstacles,
     fitAll, setFollow, resetView, toDataURL,
+    setFloorTile, clearFloor, setFloorVisible, setFloorEdit, FLOOR_CELL,
   };
 }
 

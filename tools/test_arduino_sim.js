@@ -169,6 +169,53 @@ void setup(){} void loop(){}`,
     if (t.warns.length) console.log('  warn:', t.warns.join(' / '));
     console.log('  out:', t.out.slice(0, 6).join(' | '));
   }
+  // 검사기(실행 전 오류 찾기)
+  console.log('== check');
+  const { check } = globalThis.ArduinoSim;
+  const has = (src, line, re, kind = 'errors') => {
+    const c = check(src), hit = c[kind].find(e => (line == null || e.line === line) && re.test(e.msg));
+    ok(!!hit, `${kind === 'errors' ? '오류' : '경고'} ${line ?? ''}줄 ${re} ← ${c[kind].map(e => `${e.line}:${e.msg}`).join(' | ') || '(없음)'}`);
+  };
+  const S = 'void setup() { pinMode(4, OUTPUT); }\n';
+  has(S + 'void loop() {\n  digitalWrite(4, HIGH)\n  delay(100);\n}', 3, /세미콜론/);
+  has('void setup() { Serial.begin(57600) }\nvoid loop() {}', 1, /세미콜론/);
+  has(S + 'void loop() {\n  if (1) {\n    delay(1);\n}', 2, /'\{'가 닫히지/);
+  has(S + 'void loop() {\n  delay(1));\n}', 3, /짝이 없는 '\)'|닫히지/);
+  has(S + 'void loop() {\n  digitalwrite(4, HIGH);\n}', 3, /digitalWrite/);
+  has(S + 'void loop() {\n  digitalWrite(4);\n}', 3, /digitalWrite\(\)에는 값이 2개/);
+  has(S + 'int spd = 0;\nvoid go(int l, int r) {}\nvoid loop() {\n  go(spd);\n}', 5, /go\(\)에는 값이 2개/);
+  has(S + 'int x = 0;\nvoid loop() {\n  if (x = 5) delay(1);\n}', 4, /'=='/, 'warnings');
+  has(S + 'void loop() {\n  if (1);\n  delay(1);\n}', 3, /바로 뒤에 ';'/, 'warnings');
+  has(S + 'void loop() {\n  int a = 1;\n  int a = 2;\n}', 2, /두 번 선언/);
+  // 오탐 없음: 여러 줄 조건·배열 초기화·enum·한 줄 if·do-while
+  const clean = `enum Mode { STOP, RUN };
+int pins[] = {
+  4,
+  7
+};
+Mode mode = STOP;
+void setup() { for (int i = 0; i < 2; i++) pinMode(pins[i], OUTPUT); }
+void loop() {
+  if (mode == RUN &&
+      millis() > 10)
+    digitalWrite(4, HIGH);
+  else digitalWrite(4, LOW);
+  int n = 0;
+  do { n++; } while (n < 3);
+  String s = "a"
+    "b";
+  Serial.println(s);
+}`;
+  const cc = check(clean);
+  ok(!cc.errors.length, `오탐 없음 ← ${cc.errors.map(e => `${e.line}:${e.msg}`).join(' | ') || '오류 0'}`);
+  for (const ex of fs.readdirSync(path.join(root, 'examples'))) {
+    const c = check(fs.readFileSync(path.join(root, `examples/${ex}/${ex}.ino`), 'utf8'));
+    ok(!c.errors.length, `예제 ${ex} 오류 0 ${c.errors.map(e => `${e.line}:${e.msg}`).join(' | ')}`);
+  }
+  // 컴파일 오류는 errors 목록과 줄 번호를 가진다
+  try { new Sim({ pins: () => PINS }).compile(S + 'void loop() {\n  digitalWrite(4, HIGH)\n  delay(1);\n}'); ok(false, 'compile가 오류를 던져야 함'); }
+  catch (e) { ok(e.errors && e.errors[0].line === 3, `SimError.errors[0].line = 3 (${e.message})`); }
+
   console.log(fail ? `\nFAIL ${fail}` : '\nALL PASS');
   process.exit(fail ? 1 : 0);
 })();

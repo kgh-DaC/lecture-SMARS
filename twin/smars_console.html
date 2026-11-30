@@ -150,6 +150,15 @@ input[type=range]{accent-color:var(--accent2);width:100%;}
 #codeSrc{width:100%;box-sizing:border-box;margin:8px 0 6px;background:var(--bg);color:var(--text);border:1px solid var(--border);
   border-radius:8px;padding:8px;font-family:Consolas,monospace;font-size:.78rem;line-height:1.45;resize:vertical;tab-size:2;}
 #codePins{margin-top:6px;word-break:break-all;}
+#codeErr{margin:6px 0;padding:8px 10px;border-radius:8px;font-size:.8rem;line-height:1.6;}
+#codeErr.err{background:#2a1214;border:1px solid #5c2428;color:#f2a9ae;}
+#codeErr.warn{background:#1f1a10;border:1px solid #4a3a16;color:#e9cf8c;}
+#codeErr.ok{background:#10251a;border:1px solid #1f5a36;color:#9fe3b9;}
+#codeErr .it{display:block;cursor:pointer;border-radius:4px;padding:1px 4px;}
+#codeErr .it:hover{background:rgba(255,255,255,.08);}
+#codeErr b{font-family:Consolas,monospace;}
+.floorbox{margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:6px;}
+#floorBrush button{padding:5px 10px;font-size:.8rem;}
 .notice.info{background:#121a2a;border-color:#24365c;color:#a9c3f2;}
 .notice.err{background:#2a1214;border-color:#5c2428;color:#f2a9ae;}
 .hidden{display:none !important;}
@@ -283,8 +292,23 @@ table.pintable{width:100%;border-collapse:collapse;font-size:.78rem;}
       <input type="range" id="simObst" min="3" max="300" value="80">
       <span class="v" id="simObstVal">80cm</span>
     </div>
-    <label class="muted row" style="gap:6px"><input type="checkbox" id="simLine"> 가상 바닥: 검정 라인 위 (라인 센서 원시값 1)</label>
     <div class="muted">시뮬레이션: 전진하면 장애물이 가까워지고, 제자리 회전하면 멀어집니다. 250cm 초과는 감지 없음(<code>DIST -1</code>)으로 응답합니다.</div>
+    <div class="floorbox">
+      <div class="row" style="gap:8px">
+        <span>가상 바닥 칠하기</span>
+        <div class="seg" id="floorBrush" title="3D 화면 바닥을 눌러(끌어) 칸을 칠합니다">
+          <button type="button" data-b="off" class="active">끄기</button>
+          <button type="button" data-b="white">흰색</button>
+          <button type="button" data-b="black">검정</button>
+          <button type="button" data-b="erase">지우기</button>
+        </div>
+        <button class="btn" id="btnFloorTrack" type="button" title="흰 바닥 위에 검정 라인 연습 트랙을 깝니다">연습 트랙</button>
+        <button class="btn" id="btnFloorClr" type="button">바닥 모두 지우기</button>
+      </div>
+      <div class="muted" id="floorHint">칠하기를 고르고 3D 화면 바닥을 누르거나 끌면 5cm 칸이 칠해집니다(칠하는 동안 화면 돌리기는 오른쪽 버튼·두 손가락). 라인 센서는 로봇 앞 센서 아래 칸의 색을 읽습니다.</div>
+      <label class="muted row" style="gap:6px"><input type="checkbox" id="simLine"> 칠하지 않은 바닥은 검정으로 읽기 (라인 센서 원시값 1)</label>
+      <label class="muted row" style="gap:6px"><input type="checkbox" id="simSound" checked> 부저가 울리면 컴퓨터 스피커로 소리 내기</label>
+    </div>
     <div class="row" style="gap:8px;margin-top:8px">
       <span>가상 로봇 프로그램</span>
       <select id="simProg" title="가상 로봇에서 돌릴 프로그램">
@@ -297,15 +321,18 @@ table.pintable{width:100%;border-collapse:collapse;font-size:.78rem;}
       <div class="row" style="gap:8px">
         <button class="btn" id="btnCodeFile" type="button">.ino 파일 열기</button>
         <input type="file" id="codeFile" accept=".ino,.txt,.cpp,.c,.h" hidden>
-        <button class="btn blue" id="btnCodeRun" type="button" disabled>코드 다시 실행</button>
-        <span class="muted grow">"연결"을 누르면 코드가 실행되고, "연결 해지"를 누르면 멈춥니다. 아래 터미널에 입력한 글자는 코드의 <code>Serial</code>(블루투스 객체가 있으면 그쪽)로 들어갑니다.</span>
+        <button class="btn" id="btnCodeCheck" type="button">오류 검사</button>
+        <button class="btn green" id="btnCodeRun" type="button" title="Ctrl+Enter">▶ 코드 실행</button>
+        <button class="btn red" id="btnCodeStop" type="button" disabled>■ 멈춤</button>
+        <span class="muted grow">코드를 고친 뒤 연결을 끊지 않고 "▶ 코드 실행"(Ctrl+Enter)을 누르면 검사한 뒤 새 코드로 다시 실행합니다. 터미널에 입력한 글자는 코드의 <code>Serial</code>(블루투스 객체가 있으면 그쪽)로 들어갑니다.</span>
       </div>
+      <div id="codeErr" class="hidden"></div>
       <div id="codePins" class="muted mono"></div>
       <details class="muted"><summary>시뮬레이터가 하는 일과 한계</summary>
         <ul style="margin:6px 0;padding-left:18px;line-height:1.6">
           <li>코드의 핀 출력을 가상 로봇 배선(왼쪽 DIR D12·PWM D10·BRAKE D9, 오른쪽 DIR D13·PWM D11, 부저 D4, 초음파 Trig D7·Echo D8, 라인 센서 A2)대로 3D 로봇에 보여 줍니다.</li>
-          <li><code>pulseIn</code>은 위 "가상 장애물 거리", 라인 센서 <code>digitalRead</code>는 "가상 바닥" 체크를 읽습니다.</li>
-          <li>컴파일러가 아니므로 문법 검사는 느슨합니다. 업로드 전에는 아두이노 IDE에서 꼭 컴파일해 보세요.</li>
+          <li><code>pulseIn</code>은 위 "가상 장애물 거리", 라인 센서 <code>digitalRead</code>는 3D 바닥에 칠한 칸(칠하지 않은 곳은 체크 상자)을 읽습니다. 부저 핀(D4) HIGH·<code>tone()</code>은 컴퓨터 스피커로 소리를 냅니다.</li>
+          <li>오류 검사는 괄호 짝, 세미콜론(;) 누락, 잘못 쓴 이름(오타·대소문자), 함수에 넣은 값 개수, <code>if (a = b)</code> 같은 흔한 실수를 찾습니다. 컴파일러가 아니므로 모든 오류를 찾지는 못합니다. 업로드 전에는 아두이노 IDE에서 꼭 컴파일해 보세요.</li>
           <li>지원하지 않음: class·struct, 포인터 연산, 외부 라이브러리(Servo, Wire 등), 인터럽트. 정수 나눗셈은 정수 변수에 넣을 때만 정수로 자릅니다.</li>
         </ul>
       </details>
@@ -984,7 +1011,7 @@ class SimRobot {
   stop() { this.l = 0; this.r = 0; this.driveActive = false; }
   // 핀 변경: 펌웨어처럼 EVT 없이 모터 정지 + AUTO/USW 해제 (핀 값은 EEPROM처럼 재연결 후에도 유지)
   pinApply() { this.stop(); this.auto = 0; this.autoTurn = 0; this.usw = 0; this.lnw = 0; }
-  readLine() { return $('simLine').checked ? 1 : 0; }   // 모듈 원시값: 검정(반사 없음)=1
+  readLine() { return simLineRaw(); }   // 모듈 원시값: 검정(반사 없음)=1
   pinLine() { return 'PIN ' + PIN_KEYS.map(k => `${k}=${SimRobot.pins[k]}`).join(' '); }
   exitAuto() { if (this.auto) { this.auto = 0; this.autoTurn = 0; this.stop(); this.emit('EVT AUTOOFF'); } }
   // 전진 성분 명령이 SAFE에 걸리면 ERR SAFE <cm> 응답 후 true
@@ -1114,7 +1141,12 @@ class CodeRobot {
     this.sim = new window.ArduinoSim.Sim({
       onSerial: line => { if (this.timer) this.onLine(line); },
       onWarn: msg => log(`[내 코드] 주의: ${msg}`, 'err'),
-      onError: msg => { log(`[내 코드] 실행 오류: ${msg}`, 'err'); log('코드를 고친 뒤 "코드 다시 실행"을 누르세요.', 'sys'); this.dirty = true; },
+      onError: msg => {
+        log(`[내 코드] 실행 오류: ${msg}`, 'err'); log('코드를 고친 뒤 "▶ 코드 실행"을 누르세요.', 'sys');
+        const m = /^\(대략 (\d+)번째 줄\) ([\s\S]*)$/.exec(msg);
+        showCodeErr([{ line: m ? +m[1] : null, msg: m ? m[2] : msg }], [], '실행 중 오류로 멈췄습니다');
+        this.dirty = true; setConnUI();
+      },
       onPins: () => { this.dirty = true; },
       pins: () => this.P(),
       measure: () => this.measure(),
@@ -1125,10 +1157,19 @@ class CodeRobot {
   }
   P() { return SimRobot.pins || PIN_DEFAULT; }
   load(src) {
-    const r = this.sim.compile(src);   // 해석 실패 시 SimError(설명 문장)
+    this.buzMute = false;
+    this.sim.stop();
+    const r = this.sim.compile(src);   // 오류가 있으면 SimError(e.errors = [{line, msg}])
     this.sim.start();
+    this.sim.done.then(() => setConnUI());
     this.dirty = true;
     return r;
+  }
+  halt() {                            // 연결은 유지하고 코드만 멈춘다(모터·부저 끔)
+    this.sim.stop();
+    for (const p of this.sim.pins) { p.v = 0; p.pwm = null; }
+    this.sim.toneOn = false;
+    this.dirty = true;
   }
   measure() {
     const cm = this.obst > 250 ? -1 : Math.max(2, Math.round(this.obst + (Math.random() - 0.5) * 1.6));
@@ -1146,7 +1187,7 @@ class CodeRobot {
     return cm;
   }
   readLine() {
-    const raw = $('simLine').checked ? 1 : 0;   // 모듈 원시값: 검정(반사 없음)=1
+    const raw = simLineRaw();   // 모듈 원시값: 검정(반사 없음)=1
     const now = performance.now();
     if (raw !== this.lineLast || now - this.lineAt > 250) { this.lineLast = raw; this.lineAt = now; setLineRaw(raw); this.dirty = true; }
     return raw;
@@ -1162,7 +1203,8 @@ class CodeRobot {
     this.dirty = false;
     const P = this.P(), s = this.sim;
     const l = this.motor(P.ldir, P.lbrk, P.lpwm), r = this.motor(P.rdir, P.rbrk, P.rpwm);
-    const buz = !!(s.level(P.buz) || s.toneOn);
+    const buz = !this.buzMute && !!(s.level(P.buz) || s.toneOn);
+    simToneHz = s.toneOn && s.toneFreq > 0 ? s.toneFreq : 0;   // tone(주파수)면 그 높이로, 아니면 능동 부저 소리
     if (l !== state.left || r !== state.right || buz !== state.buzzer) {
       state.left = l; state.right = r; state.buzzer = buz;
     }
@@ -1181,7 +1223,7 @@ class CodeRobot {
   async write(line) { await sleep(1); this.sim.feed(line + '\n'); }
   async close() {
     this.sim.stop(); clearInterval(this.timer); clearInterval(this.physT); this.timer = null;
-    $('codePins').textContent = '';
+    $('codePins').textContent = ''; simToneHz = 0;
   }
 }
 
@@ -1209,7 +1251,11 @@ function updateSimProgUI() {
   $('codeBox').classList.toggle('hidden', $('simProg').value !== 'code');
   try { localStorage.setItem(LS_SIMPROG, $('simProg').value); } catch {}
 }
-$('simProg').onchange = updateSimProgUI;
+$('simProg').onchange = () => {
+  updateSimProgUI();
+  // 시뮬레이션에 연결된 채로 바꾸면: 기본 펌웨어는 바로 전환, 내 코드는 "▶ 코드 실행"을 누를 때 전환
+  if (transport && connMode === 'sim' && !busy && $('simProg').value === 'fw' && transport instanceof CodeRobot) swapSimProgram(false);
+};
 updateSimProgUI();
 let codeSaveT = null;
 $('codeSrc').addEventListener('input', () => {
@@ -1230,15 +1276,186 @@ $('codeFile').onchange = async () => {
   $('codeSrc').dispatchEvent(new Event('input'));
   log(`코드 파일을 불러왔습니다: ${f.name}`, 'sys');
 };
-$('btnCodeRun').onclick = () => {
-  if (!(transport instanceof CodeRobot)) return;
-  Object.assign(state, { left:0, right:0, buzzer:false });
-  try {
-    transport.load($('codeSrc').value);
-    log('[내 코드] 코드를 다시 실행합니다.', 'sys');
-  } catch (e) { transport.sim.stop(); log(`[내 코드] ${e.message}`, 'err'); }
-  transport.dirty = true;
+// ── 오류 검사 결과 표시: 줄을 누르면 코드 칸에서 그 줄을 선택한다 ──
+function showCodeErr(errors, warnings, title) {
+  const box = $('codeErr');
+  if (!errors.length && !warnings.length && !title) { box.className = 'hidden'; box.innerHTML = ''; return; }
+  box.className = errors.length ? 'err' : warnings.length ? 'warn' : 'ok';
+  const item = (e, kind) => `<span class="it" data-line="${e.line || ''}">${kind} ${e.line ? `<b>${e.line}번째 줄</b> ` : ''}${escHtml(e.msg)}</span>`;
+  box.innerHTML = `<div><strong>${escHtml(title || (errors.length ? `오류 ${errors.length}개 — 고친 뒤 다시 실행하세요` : '오류 없음'))}</strong></div>`
+    + errors.map(e => item(e, '✖')).join('') + warnings.map(e => item(e, '⚠')).join('');
+}
+$('codeErr').addEventListener('click', e => {
+  const it = e.target.closest('.it'); const n = it && +it.dataset.line; if (!n) return;
+  const ta = $('codeSrc'), lines = ta.value.split('\n');
+  const a = lines.slice(0, n - 1).reduce((s, l) => s + l.length + 1, 0), b = a + (lines[n - 1] || '').length;
+  ta.focus(); ta.setSelectionRange(a, b);
+  ta.scrollTop = Math.max(0, (n - 4) * parseFloat(getComputedStyle(ta).lineHeight || '18'));
+});
+function checkCode(quietOk) {
+  if (!window.ArduinoSim) return null;
+  const c = window.ArduinoSim.check($('codeSrc').value);
+  if (c.errors.length || c.warnings.length || !quietOk) showCodeErr(c.errors, c.warnings, c.errors.length ? null : c.warnings.length ? '오류 없음 · 확인할 점' : '오류 없음 — 실행할 수 있습니다');
+  else showCodeErr([], [], null);
+  return c;
+}
+let liveCheckT = null;
+$('codeSrc').addEventListener('input', () => {            // 입력을 멈추면 자동 검사
+  clearTimeout(liveCheckT);
+  liveCheckT = setTimeout(() => { if ($('codeSrc').value.trim()) checkCode(true); else showCodeErr([], [], null); }, 800);
+});
+$('btnCodeCheck').onclick = () => {
+  const c = checkCode(false);
+  if (c) log(c.errors.length ? `[내 코드] 오류 ${c.errors.length}개를 찾았습니다.` : '[내 코드] 오류를 찾지 못했습니다.', c.errors.length ? 'err' : 'sys');
 };
+$('codeSrc').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('btnCodeRun').click(); }
+});
+const onSimObst = v => { $('simObst').value = Math.round(v); $('simObstVal').textContent = `${Math.round(v)}cm`; };
+// 시뮬레이션 연결을 끊지 않고 가상 로봇 프로그램만 바꾼다(기본 펌웨어 ↔ 내 코드)
+async function swapSimProgram(toCode) {
+  busy = true; setConnUI();
+  stopDrive(false); stopMHold(); stopBuzPattern(false); stopStatPoll(); stopAutoPoll();
+  const old = transport; transport = null;
+  try { await old.close(); } catch {}
+  clearTimeout(buzOffTimer); clearTimeout(safeStopTimer);
+  Object.assign(state, { left:0, right:0, buzzer:false, auto:false, safeStop:false });
+  streamOn = false; lineStream = false; fwVersion = null;
+  let t;
+  if (toCode) {
+    t = new CodeRobot(handleLine, onSimObst);
+    try { t.load($('codeSrc').value); } catch (e) { t.halt(); showCodeErr(e.errors || [{ line: e.line, msg: e.message }], []); log(`[내 코드] ${e.message}`, 'err'); }
+  } else t = new SimRobot(handleLine, 15, onSimObst);
+  transport = t; connMode = 'sim';
+  handshaking = !toCode;
+  busy = false; setConnUI(); pushState();
+  log(toCode ? '[내 코드] 연결을 유지한 채 내 코드로 바꿔 실행합니다.' : '가상 로봇을 기본 펌웨어로 바꿨습니다.', 'sys');
+  if (!toCode) await handshake();
+}
+$('btnCodeRun').onclick = async () => {
+  if (busy) return;
+  const c = checkCode(true);
+  if (!c) { log('web/arduino_sim.js를 불러오지 못했습니다.', 'err'); return; }
+  if (c.errors.length) { log(`[내 코드] 오류 ${c.errors.length}개 — 코드 칸 아래 목록을 보고 고친 뒤 다시 실행하세요.`, 'err'); return; }
+  if ($('simProg').value !== 'code') { $('simProg').value = 'code'; updateSimProgUI(); }
+  if (!transport) { $('modeSel').value = 'sim'; updateModeUI(); $('btnConnect').click(); return; }   // 연결하면서 실행
+  if (connMode !== 'sim') { log('실제 로봇에 연결되어 있습니다. 시뮬레이션에서 코드를 돌리려면 먼저 연결을 해지하세요.', 'err'); return; }
+  if (transport instanceof CodeRobot) {
+    Object.assign(state, { left:0, right:0, buzzer:false });
+    try { transport.load($('codeSrc').value); log('[내 코드] 고친 코드로 다시 실행합니다.', 'sys'); }
+    catch (e) { transport.halt(); showCodeErr(e.errors || [{ line: e.line, msg: e.message }], []); log(`[내 코드] ${e.message}`, 'err'); }
+    transport.dirty = true; setConnUI();
+  } else await swapSimProgram(true);
+};
+$('btnCodeStop').onclick = () => {
+  if (!(transport instanceof CodeRobot)) return;
+  transport.halt(); Object.assign(state, { left:0, right:0, buzzer:false }); pushState();
+  log('[내 코드] 코드를 멈췄습니다(연결은 유지). 다시 돌리려면 "▶ 코드 실행"을 누르세요.', 'sys');
+  setConnUI();
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  시뮬레이션 부저 소리 (Web Audio): 능동 부저는 약 2.3kHz, tone()은 그 주파수
+// ═══════════════════════════════════════════════════════════════════════════
+let simToneHz = 0, audioCtx = null, beepOsc = null, beepGain = null, beepHz = 0;
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    audioCtx = new AC();
+    beepGain = audioCtx.createGain(); beepGain.gain.value = 0; beepGain.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+// 브라우저는 사용자 동작 뒤에만 소리를 허용하므로 첫 클릭·키 입력에서 오디오를 준비한다
+['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => { if ($('simSound').checked) ensureAudio(); }, { capture: true }));
+function syncBeep() {
+  const want = state.connected && connMode === 'sim' && state.buzzer && $('simSound').checked;
+  const hz = want ? (simToneHz || 2300) : 0;
+  if (hz === beepHz) return;
+  beepHz = hz;
+  const ac = hz ? ensureAudio() : audioCtx;
+  if (!ac) return;
+  const t = ac.currentTime;
+  if (hz) {
+    if (!beepOsc) { beepOsc = ac.createOscillator(); beepOsc.type = 'square'; beepOsc.connect(beepGain); beepOsc.start(); }
+    beepOsc.frequency.setValueAtTime(Math.max(31, Math.min(12000, hz)), t);
+    beepGain.gain.cancelScheduledValues(t); beepGain.gain.setTargetAtTime(0.06, t, 0.005);
+  } else if (beepGain) {
+    beepGain.gain.cancelScheduledValues(t); beepGain.gain.setTargetAtTime(0, t, 0.008);
+  }
+}
+setInterval(syncBeep, 20);
+$('simSound').onchange = () => { try { localStorage.setItem('smars.simSound', $('simSound').checked ? '1' : '0'); } catch {} syncBeep(); };
+try { if (localStorage.getItem('smars.simSound') === '0') $('simSound').checked = false; } catch {}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  가상 바닥(라인 트랙): 3D 바닥 칸을 흰색/검정으로 칠하고, 라인 센서는 센서 아래 칸을 읽는다
+// ═══════════════════════════════════════════════════════════════════════════
+const FLOOR_CELL = 5;                 // cm (twin.js FLOOR_CELL과 같아야 함)
+const LINE_SENSOR_FWD = 8.7;          // 로봇 중심에서 라인 센서까지 앞쪽 거리(cm, twin.js LINE_X + 0.3)
+const LS_FLOOR = 'smars.simFloor';
+const floor = new Map();              // 'ix,iy' → 'black' | 'white'
+let floorBrush = 'off', floorSaveT = null;
+function floorSave() {
+  clearTimeout(floorSaveT);
+  floorSaveT = setTimeout(() => {
+    try { localStorage.setItem(LS_FLOOR, JSON.stringify([...floor].map(([k, v]) => k + ',' + (v === 'black' ? 'b' : 'w')))); } catch {}
+  }, 300);
+}
+function floorSet(ix, iy, color) {
+  const k = ix + ',' + iy;
+  if (color === 'black' || color === 'white') floor.set(k, color); else floor.delete(k);
+  twinCall('setFloorTile', ix, iy, color);
+}
+function floorSyncTwin() {
+  twinCall('clearFloor');
+  for (const [k, v] of floor) { const [ix, iy] = k.split(',').map(Number); twinCall('setFloorTile', ix, iy, v); }
+  twinCall('setFloorVisible', $('modeSel').value === 'sim');
+  applyFloorBrush();
+}
+function floorColorAt(x, y) { return floor.get(Math.round(x / FLOOR_CELL) + ',' + Math.round(y / FLOOR_CELL)) || null; }
+// 라인 센서 원시값: 센서 아래 칸이 검정이면 1, 흰색이면 0, 칠하지 않았으면 체크 상자
+function simLineRaw() {
+  const c = floorColorAt(pose.x + LINE_SENSOR_FWD * Math.cos(pose.th), pose.y + LINE_SENSOR_FWD * Math.sin(pose.th));
+  return c ? (c === 'black' ? 1 : 0) : ($('simLine').checked ? 1 : 0);
+}
+function applyFloorBrush() {
+  const on = floorBrush !== 'off' && $('modeSel').value === 'sim';
+  twinCall('setFloorEdit', on ? (ix, iy) => { floorSet(ix, iy, floorBrush === 'erase' ? null : floorBrush); floorSave(); } : null);
+  for (const b of $('floorBrush').querySelectorAll('button')) b.classList.toggle('active', b.dataset.b === floorBrush);
+}
+$('floorBrush').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  floorBrush = b.dataset.b; applyFloorBrush();
+};
+$('btnFloorClr').onclick = () => {
+  if (floor.size && !confirm('칠한 바닥을 모두 지울까요?')) return;
+  floor.clear(); twinCall('clearFloor'); floorSave();
+};
+// 연습 트랙: 흰 판(로봇 둘레) 위에 둥근 사각형 검정 라인. 로봇은 원점에서 +x로 출발하고, 센서가 라인 위에 놓인다
+$('btnFloorTrack').onclick = () => {
+  if (floor.size && !confirm('지금 칠한 바닥을 지우고 연습 트랙을 깔까요?')) return;
+  floor.clear(); twinCall('clearFloor');
+  const C = FLOOR_CELL, x0 = -40, x1 = 100, y0 = 0, y1 = 80, r = 20;   // cm
+  for (let x = x0 - 30; x <= x1 + 30; x += C) for (let y = y0 - 30; y <= y1 + 30; y += C) floorSet(x / C, y / C, 'white');
+  const pts = [];
+  const seg = (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 1); for (let i = 0; i <= n; i++) pts.push([ax + (bx - ax) * i / n, ay + (by - ay) * i / n]); };
+  const arc = (cx, cy, a0) => { for (let i = 0; i <= 40; i++) { const a = a0 + Math.PI / 2 * i / 40; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } };
+  seg(x0 + r, y0, x1 - r, y0); arc(x1 - r, y0 + r, -Math.PI / 2);
+  seg(x1, y0 + r, x1, y1 - r); arc(x1 - r, y1 - r, 0);
+  seg(x1 - r, y1, x0 + r, y1); arc(x0 + r, y1 - r, Math.PI / 2);
+  seg(x0, y1 - r, x0, y0 + r); arc(x0 + r, y0 + r, Math.PI);
+  for (const [x, y] of pts) floorSet(Math.round(x / C), Math.round(y / C), 'black');
+  floorSave();
+  log('연습 트랙을 깔았습니다. "주행 기록 원점 재설정"을 누르면 로봇이 출발점(라인 위)으로 돌아갑니다.', 'sys');
+};
+try {
+  for (const s of JSON.parse(localStorage.getItem(LS_FLOOR) || '[]')) {
+    const [ix, iy, c] = String(s).split(',');
+    if (Number.isFinite(+ix) && Number.isFinite(+iy)) floor.set(`${+ix},${+iy}`, c === 'b' ? 'black' : 'white');
+  }
+} catch {}
 function updateModeUI() {
   const m = $('modeSel').value;
   $('modeHelp').innerHTML = MODE_HELP[m]
@@ -1246,6 +1463,8 @@ function updateModeUI() {
   $('baudSel').disabled = m === 'sim' || m === 'ble' || !!transport;
   if (m === 'serial') $('baudSel').value = '57600';
   $('simBox').classList.toggle('hidden', m !== 'sim');
+  twinCall('setFloorVisible', m === 'sim');
+  applyFloorBrush();
 }
 $('modeSel').onchange = updateModeUI;
 if (!hasSerial || !hasBle) {
@@ -1264,8 +1483,11 @@ function setConnUI() {
   $('btnDisconnect').disabled = !on || busy;
   $('modeSel').disabled = on || busy;
   $('baudSel').disabled = on || busy || $('modeSel').value === 'sim' || $('modeSel').value === 'ble';
-  $('simProg').disabled = on || busy;
-  $('btnCodeRun').disabled = !(on && transport instanceof CodeRobot) || busy;
+  // 시뮬레이션 연결 중에는 프로그램(기본 펌웨어/내 코드)을 연결 해지 없이 바꿀 수 있다
+  $('simProg').disabled = busy || (on && connMode !== 'sim');
+  $('btnCodeRun').disabled = busy || (on && connMode !== 'sim');
+  $('btnCodeStop').disabled = busy || !(transport instanceof CodeRobot && transport.sim.running);
+  $('btnCodeRun').textContent = transport instanceof CodeRobot ? '▶ 고친 코드 실행' : '▶ 코드 실행';
   // 핸드셰이크(PONG 또는 실패)가 끝날 때까지 테스트 버튼은 잠근다
   document.querySelectorAll('.needs-conn').forEach(el => { el.disabled = !on || handshaking; });
   $('connHint').classList.toggle('hidden', on);
@@ -1298,7 +1520,11 @@ $('btnConnect').onclick = async () => {
         $('simObst').value = Math.round(v); $('simObstVal').textContent = `${Math.round(v)}cm`;
       });
       try { t.load($('codeSrc').value); }
-      catch (e) { await t.close(); throw new Error(`[내 코드] ${e.message}`); }
+      catch (e) {
+        await t.close();
+        showCodeErr(e.errors || [{ line: e.line, msg: e.message }], []);
+        throw new Error(`[내 코드] ${e.message}`);
+      }
       transport = t;
       log('시뮬레이션 로봇에 연결 — 내 코드를 실행합니다.', 'sys');
     } else if (mode === 'sim') {
@@ -1967,7 +2193,19 @@ $('btnSOS').onclick = () => {
   }
   buzTimers.push(setTimeout(() => { buzTimers = []; }, t));
 };
-$('btnBuzOff').onclick = () => stopBuzPattern(true);
+$('btnBuzOff').onclick = () => {
+  stopBuzPattern(true);
+  // 내 코드는 BUZ 명령을 모를 수 있으므로, 가상 부저를 직접 끈다(다시 켜기·패턴·코드 실행 전까지)
+  if (transport instanceof CodeRobot) {
+    transport.buzMute = true; transport.dirty = true;
+    state.buzzer = false; pushState();
+    log('[내 코드] 부저를 껐습니다. 코드가 부저 핀을 계속 켜도 "삑"·패턴 버튼이나 "▶ 코드 실행"을 누르기 전까지 조용합니다.', 'sys');
+  }
+};
+// 부저 켜기 버튼을 누르면 내 코드의 부저 끄기(음소거)를 푼다
+for (const b of ['btnBeep', 'btnAlarm', 'btnSOS']) $(b).addEventListener('click', () => {
+  if (transport instanceof CodeRobot && transport.buzMute) { transport.buzMute = false; transport.dirty = true; }
+});
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  초음파 / SAFE / AUTO
@@ -2059,6 +2297,7 @@ function mapSyncTwin() {
   for (const o of mapObst) twinCall('addObstacle', o);
   twinCall('setState', { pose: twinPose() });
   twinCall('setFollow', mapFollow);
+  floorSyncTwin();
 }
 
 function mapReset() {
