@@ -147,6 +147,9 @@ input[type=range]{accent-color:var(--accent2);width:100%;}
   font-size:.78rem;line-height:1.7;padding:8px 12px;border-radius:8px;
   background:#1f1a10;border:1px solid #4a3a16;color:#e9cf8c;
 }
+#codeSrc{width:100%;box-sizing:border-box;margin:8px 0 6px;background:var(--bg);color:var(--text);border:1px solid var(--border);
+  border-radius:8px;padding:8px;font-family:Consolas,monospace;font-size:.78rem;line-height:1.45;resize:vertical;tab-size:2;}
+#codePins{margin-top:6px;word-break:break-all;}
 .notice.info{background:#121a2a;border-color:#24365c;color:#a9c3f2;}
 .notice.err{background:#2a1214;border-color:#5c2428;color:#f2a9ae;}
 .hidden{display:none !important;}
@@ -282,6 +285,31 @@ table.pintable{width:100%;border-collapse:collapse;font-size:.78rem;}
     </div>
     <label class="muted row" style="gap:6px"><input type="checkbox" id="simLine"> 가상 바닥: 검정 라인 위 (라인 센서 원시값 1)</label>
     <div class="muted">시뮬레이션: 전진하면 장애물이 가까워지고, 제자리 회전하면 멀어집니다. 250cm 초과는 감지 없음(<code>DIST -1</code>)으로 응답합니다.</div>
+    <div class="row" style="gap:8px;margin-top:8px">
+      <span>가상 로봇 프로그램</span>
+      <select id="simProg" title="가상 로봇에서 돌릴 프로그램">
+        <option value="fw">기본 펌웨어 (SMARS 명령 규약)</option>
+        <option value="code">내 코드 (바이브코딩 .ino)</option>
+      </select>
+    </div>
+    <div id="codeBox" class="hidden">
+      <textarea id="codeSrc" rows="12" spellcheck="false" placeholder="AI가 만들어 준 아두이노 코드(.ino 전체: setup()과 loop() 포함)를 여기에 붙여 넣으세요."></textarea>
+      <div class="row" style="gap:8px">
+        <button class="btn" id="btnCodeFile" type="button">.ino 파일 열기</button>
+        <input type="file" id="codeFile" accept=".ino,.txt,.cpp,.c,.h" hidden>
+        <button class="btn blue" id="btnCodeRun" type="button" disabled>코드 다시 실행</button>
+        <span class="muted grow">"연결"을 누르면 코드가 실행되고, "연결 해지"를 누르면 멈춥니다. 아래 터미널에 입력한 글자는 코드의 <code>Serial</code>(블루투스 객체가 있으면 그쪽)로 들어갑니다.</span>
+      </div>
+      <div id="codePins" class="muted mono"></div>
+      <details class="muted"><summary>시뮬레이터가 하는 일과 한계</summary>
+        <ul style="margin:6px 0;padding-left:18px;line-height:1.6">
+          <li>코드의 핀 출력을 가상 로봇 배선(왼쪽 DIR D12·PWM D10·BRAKE D9, 오른쪽 DIR D13·PWM D11, 부저 D4, 초음파 Trig D7·Echo D8, 라인 센서 A2)대로 3D 로봇에 보여 줍니다.</li>
+          <li><code>pulseIn</code>은 위 "가상 장애물 거리", 라인 센서 <code>digitalRead</code>는 "가상 바닥" 체크를 읽습니다.</li>
+          <li>컴파일러가 아니므로 문법 검사는 느슨합니다. 업로드 전에는 아두이노 IDE에서 꼭 컴파일해 보세요.</li>
+          <li>지원하지 않음: class·struct, 포인터 연산, 외부 라이브러리(Servo, Wire 등), 인터럽트. 정수 나눗셈은 정수 변수에 넣을 때만 정수로 자릅니다.</li>
+        </ul>
+      </details>
+    </div>
   </div>
   <div class="status-bar">
     <div class="stat-item"><span class="stat-label">상태</span><span class="stat-val" id="sPort">닫힘</span></div>
@@ -533,6 +561,7 @@ table.pintable{width:100%;border-collapse:collapse;font-size:.78rem;}
 
 <script src="vendor/three-r160-bundle.js"></script><!-- three.js r160 로컬 묶음(오프라인용). 없으면 아래 twin.js가 CDN으로 받는다 -->
 <script src="web/twin.js"></script>
+<script src="web/arduino_sim.js"></script><!-- 시뮬레이션 "내 코드": 아두이노 코드(.ino)를 브라우저에서 실행 -->
 <script type="module">
 // ═══════════════════════════════════════════════════════════════════════════
 //  핀 맵 (smars-protocol "웹 핀 맵 데이터") — 표·배지·SVG가 모두 여기서 만들어진다
@@ -1076,6 +1105,86 @@ class SimRobot {
   }
 }
 
+class CodeRobot {
+  // 시뮬레이션 "내 코드": 학생 아두이노 코드를 web/arduino_sim.js로 실행하고, 핀 출력을 가상 배선대로 트윈 상태로 바꾼다
+  constructor(onLine, onObst) {
+    this.onLine = onLine; this.onObst = onObst;
+    this.obst = Number($('simObst').value); this.lineAt = 0; this.lineLast = -1; this.pinsText = '';
+    this.dirty = true;
+    this.sim = new window.ArduinoSim.Sim({
+      onSerial: line => { if (this.timer) this.onLine(line); },
+      onWarn: msg => log(`[내 코드] 주의: ${msg}`, 'err'),
+      onError: msg => { log(`[내 코드] 실행 오류: ${msg}`, 'err'); log('코드를 고친 뒤 "코드 다시 실행"을 누르세요.', 'sys'); this.dirty = true; },
+      onPins: () => { this.dirty = true; },
+      pins: () => this.P(),
+      measure: () => this.measure(),
+      readLine: p => p === this.P().line ? this.readLine() : null,
+    });
+    this.timer = setInterval(() => this.step(), 50);
+    this.physT = setInterval(() => this.physics(), 100);
+  }
+  P() { return SimRobot.pins || PIN_DEFAULT; }
+  load(src) {
+    const r = this.sim.compile(src);   // 해석 실패 시 SimError(설명 문장)
+    this.sim.start();
+    this.dirty = true;
+    return r;
+  }
+  measure() {
+    const cm = this.obst > 250 ? -1 : Math.max(2, Math.round(this.obst + (Math.random() - 0.5) * 1.6));
+    state.distance = cm < 0 ? null : cm;
+    state.ultrasonicOn = true;
+    clearTimeout(usPulseTimer);
+    usPulseTimer = setTimeout(() => { state.ultrasonicOn = false; pushState(); }, 800);
+    const now = performance.now();
+    if (now - (this.distAt || 0) > 100) {
+      this.distAt = now;
+      distHist.push(state.distance); if (distHist.length > 60) distHist.shift();
+      drawGraph(); mapAddObstacle(state.distance);
+      this.dirty = true;
+    }
+    return cm;
+  }
+  readLine() {
+    const raw = $('simLine').checked ? 1 : 0;   // 모듈 원시값: 검정(반사 없음)=1
+    const now = performance.now();
+    if (raw !== this.lineLast || now - this.lineAt > 250) { this.lineLast = raw; this.lineAt = now; setLineRaw(raw); this.dirty = true; }
+    return raw;
+  }
+  motor(dir, brk, pwm) {
+    const s = this.sim;
+    if (brk >= 0 && s.level(brk)) return 0;
+    const pct = Math.round(s.out(pwm) * 100 / 255);
+    return s.level(dir) ? pct : -pct;
+  }
+  step() {
+    if (!this.dirty) return;
+    this.dirty = false;
+    const P = this.P(), s = this.sim;
+    const l = this.motor(P.ldir, P.lbrk, P.lpwm), r = this.motor(P.rdir, P.rbrk, P.rpwm);
+    const buz = !!(s.level(P.buz) || s.toneOn);
+    if (l !== state.left || r !== state.right || buz !== state.buzzer) {
+      state.left = l; state.right = r; state.buzzer = buz;
+    }
+    pushState();
+    const txt = s.pins.map((p, i) => p.used && p.mode === 1
+      ? `${window.ArduinoSim.pinName(i)} ${p.pwm != null ? 'PWM ' + p.pwm : p.v ? 'HIGH' : 'LOW'}` : null).filter(Boolean).join(' · ');
+    if (txt !== this.pinsText) { this.pinsText = txt; $('codePins').textContent = txt ? `핀 출력: ${txt}` : '핀 출력: (아직 없음)'; }
+  }
+  physics() {
+    // SimRobot과 같은 간단한 물리: 전진하면 장애물이 다가오고, 제자리 회전은 공간을 연다
+    const fwd = (state.left + state.right) / 2, spin = Math.abs(state.left - state.right) / 2;
+    this.obst = Math.min(300, Math.max(3, this.obst - fwd * 0.04 + spin * 0.03));
+    this.onObst(this.obst);
+  }
+  setObst(v) { this.obst = v; }
+  async write(line) { await sleep(1); this.sim.feed(line + '\n'); }
+  async close() {
+    this.sim.stop(); clearInterval(this.timer); clearInterval(this.physT); this.timer = null;
+    $('codePins').textContent = '';
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 //  연결 관리
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1088,7 +1197,47 @@ let lastRxLine = '';
 const MODE_HELP = {
   ble: '로봇의 BLE 블루투스 모듈(HM-10/HC-08/AT-09 계열)에 브라우저가 직접 연결합니다. 윈도우 페어링·COM 포트가 필요 없습니다. "연결"을 누르고 목록에서 로봇 이름(예: SMARS01)을 고르세요. <label><input type="checkbox" id="bleAll"> 모든 기기 보기</label>',
   serial: 'USB 케이블로 연결된 아두이노의 COM 포트를 고르세요. 기본 57600 baud. 시리얼 모니터(아두이노 IDE)가 열려 있으면 포트를 열 수 없습니다.',
-  sim: '하드웨어 없이 가상 로봇에 연결합니다. 실제 장치와 같은 줄 규약과 같은 파서를 사용합니다.',
+  sim: '하드웨어 없이 가상 로봇에 연결합니다. "기본 펌웨어"는 실제 장치와 같은 줄 규약으로 응답하고, "내 코드"는 붙여 넣은 아두이노 코드를 실행해 3D 로봇으로 동작을 보여 줍니다.',
+};
+// 시뮬레이션 프로그램 선택(기본 펌웨어 / 내 코드)과 코드 입력 칸
+const LS_SIMPROG = 'smars.simProg', LS_SIMCODE = 'smars.simCode';
+try {
+  if (localStorage.getItem(LS_SIMPROG) === 'code') $('simProg').value = 'code';
+  const saved = localStorage.getItem(LS_SIMCODE); if (saved) $('codeSrc').value = saved;
+} catch {}
+function updateSimProgUI() {
+  $('codeBox').classList.toggle('hidden', $('simProg').value !== 'code');
+  try { localStorage.setItem(LS_SIMPROG, $('simProg').value); } catch {}
+}
+$('simProg').onchange = updateSimProgUI;
+updateSimProgUI();
+let codeSaveT = null;
+$('codeSrc').addEventListener('input', () => {
+  clearTimeout(codeSaveT);
+  codeSaveT = setTimeout(() => { try { localStorage.setItem(LS_SIMCODE, $('codeSrc').value); } catch {} }, 500);
+});
+$('codeSrc').addEventListener('keydown', e => {   // Tab 키로 들여쓰기
+  if (e.key !== 'Tab' || e.shiftKey) return;
+  e.preventDefault();
+  const t = e.target, a = t.selectionStart, b = t.selectionEnd;
+  t.value = t.value.slice(0, a) + '  ' + t.value.slice(b); t.selectionStart = t.selectionEnd = a + 2;
+  t.dispatchEvent(new Event('input'));
+});
+$('btnCodeFile').onclick = () => $('codeFile').click();
+$('codeFile').onchange = async () => {
+  const f = $('codeFile').files[0]; if (!f) return;
+  $('codeSrc').value = await f.text(); $('codeFile').value = '';
+  $('codeSrc').dispatchEvent(new Event('input'));
+  log(`코드 파일을 불러왔습니다: ${f.name}`, 'sys');
+};
+$('btnCodeRun').onclick = () => {
+  if (!(transport instanceof CodeRobot)) return;
+  Object.assign(state, { left:0, right:0, buzzer:false });
+  try {
+    transport.load($('codeSrc').value);
+    log('[내 코드] 코드를 다시 실행합니다.', 'sys');
+  } catch (e) { transport.sim.stop(); log(`[내 코드] ${e.message}`, 'err'); }
+  transport.dirty = true;
 };
 function updateModeUI() {
   const m = $('modeSel').value;
@@ -1115,13 +1264,16 @@ function setConnUI() {
   $('btnDisconnect').disabled = !on || busy;
   $('modeSel').disabled = on || busy;
   $('baudSel').disabled = on || busy || $('modeSel').value === 'sim' || $('modeSel').value === 'ble';
+  $('simProg').disabled = on || busy;
+  $('btnCodeRun').disabled = !(on && transport instanceof CodeRobot) || busy;
   // 핸드셰이크(PONG 또는 실패)가 끝날 때까지 테스트 버튼은 잠근다
   document.querySelectorAll('.needs-conn').forEach(el => { el.disabled = !on || handshaking; });
   $('connHint').classList.toggle('hidden', on);
   $('joyBase').classList.toggle('off', !on || handshaking);
   const dot = $('statusDot');
   dot.className = 'status-dot' + (busy ? ' checking' : on ? (connMode === 'sim' ? ' sim' : ' connected') : '');
-  const label = { ble:'블루투스 BLE', serial:'USB 시리얼', sim:'시뮬레이션' }[connMode] || '';
+  const label = transport instanceof CodeRobot ? '시뮬레이션 · 내 코드'
+    : ({ ble:'블루투스 BLE', serial:'USB 시리얼', sim:'시뮬레이션' }[connMode] || '');
   $('statusTxt').textContent = busy ? '처리 중…' : on ? `연결됨 — ${label}` : '연결 안 됨';
   $('sPort').textContent = on ? '열림' : '닫힘';
   $('sPort').className = 'stat-val ' + (on ? 'ok' : 'err');
@@ -1132,7 +1284,7 @@ setConnUI();
 $('simObst').oninput = () => {
   const v = Number($('simObst').value);
   $('simObstVal').textContent = `${v}cm`;
-  if (transport instanceof SimRobot) transport.setObst(v);
+  if (transport instanceof SimRobot || transport instanceof CodeRobot) transport.setObst(v);
 };
 
 $('btnConnect').onclick = async () => {
@@ -1140,7 +1292,16 @@ $('btnConnect').onclick = async () => {
   const mode = $('modeSel').value;
   busy = true; setConnUI();
   try {
-    if (mode === 'sim') {
+    if (mode === 'sim' && $('simProg').value === 'code') {
+      if (!window.ArduinoSim) throw new Error('web/arduino_sim.js를 불러오지 못했습니다. smars_console.html 옆 web 폴더를 확인하세요.');
+      const t = new CodeRobot(handleLine, v => {
+        $('simObst').value = Math.round(v); $('simObstVal').textContent = `${Math.round(v)}cm`;
+      });
+      try { t.load($('codeSrc').value); }
+      catch (e) { await t.close(); throw new Error(`[내 코드] ${e.message}`); }
+      transport = t;
+      log('시뮬레이션 로봇에 연결 — 내 코드를 실행합니다.', 'sys');
+    } else if (mode === 'sim') {
       transport = new SimRobot(handleLine, 15, v => {
         $('simObst').value = Math.round(v); $('simObstVal').textContent = `${Math.round(v)}cm`;
       });
@@ -1176,6 +1337,11 @@ $('btnConnect').onclick = async () => {
 // 핸드셰이크: 포트 연 뒤 1500ms 대기(Uno 리셋·부트로더) → PING 500ms 간격 최대 6회 → LINK/INFO/STAT
 async function handshake() {
   const t = transport;
+  if (t instanceof CodeRobot) {        // 내 코드는 PING/PONG 규약을 모를 수 있으므로 핸드셰이크 생략
+    handshaking = false; setConnUI();
+    $('sPing').textContent = '—'; $('sPing').className = 'stat-val';
+    return;
+  }
   if (connMode !== 'sim') {
     $('statusTxt').textContent = '보드 준비 대기 중… (1.5초)';
     await sleep(1500);
@@ -2135,6 +2301,7 @@ if (new URLSearchParams(location.search).get('sim') === '1') {
   twinReady.finally(() => {
     if (transport || busy) return;
     $('modeSel').value = 'sim';
+    $('simProg').value = 'fw'; $('codeBox').classList.add('hidden');   // 수업 페이지 "완성 모습 보기"는 기본 펌웨어로(저장된 선택은 건드리지 않음)
     updateModeUI();
     log('?sim=1 — 시뮬레이션에 자동 연결합니다.', 'sys');
     $('btnConnect').click();
