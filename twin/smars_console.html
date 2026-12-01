@@ -305,7 +305,7 @@ table.pintable{width:100%;border-collapse:collapse;font-size:.78rem;}
         <button class="btn" id="btnFloorTrack" type="button" title="흰 바닥 위에 검정 라인 연습 트랙을 깝니다">연습 트랙</button>
         <button class="btn" id="btnFloorClr" type="button">바닥 모두 지우기</button>
       </div>
-      <div class="muted" id="floorHint">칠하기를 고르고 3D 화면 바닥을 누르거나 끌면 5cm 칸이 칠해집니다(칠하는 동안 화면 돌리기는 오른쪽 버튼·두 손가락). 라인 센서는 로봇 앞 센서 아래 칸의 색을 읽습니다.</div>
+      <div class="muted" id="floorHint">칠하기를 고르고 3D 화면 바닥을 누르거나 끌면 5cm 칸이 칠해집니다(칠하는 동안 화면 돌리기는 오른쪽 버튼·두 손가락). 라인 센서는 로봇 뒤쪽(초음파 반대편) 센서 아래 칸의 색을 읽습니다.</div>
       <label class="muted row" style="gap:6px"><input type="checkbox" id="simLine"> 칠하지 않은 바닥은 검정으로 읽기 (라인 센서 원시값 1)</label>
       <label class="muted row" style="gap:6px"><input type="checkbox" id="simSound" checked> 부저가 울리면 컴퓨터 스피커로 소리 내기</label>
     </div>
@@ -1244,7 +1244,8 @@ const MODE_HELP = {
 // 시뮬레이션 프로그램 선택(기본 펌웨어 / 내 코드)과 코드 입력 칸
 const LS_SIMPROG = 'smars.simProg', LS_SIMCODE = 'smars.simCode';
 try {
-  if (localStorage.getItem(LS_SIMPROG) === 'code') $('simProg').value = 'code';
+  // 시뮬레이션 프로그램은 열 때마다 기본 펌웨어로 시작한다(내 코드는 직접 골라야 함). 붙여 넣은 코드는 그대로 복원
+  $('simProg').value = 'fw';
   const saved = localStorage.getItem(LS_SIMCODE); if (saved) $('codeSrc').value = saved;
 } catch {}
 function updateSimProgUI() {
@@ -1393,7 +1394,7 @@ try { if (localStorage.getItem('smars.simSound') === '0') $('simSound').checked 
 //  가상 바닥(라인 트랙): 3D 바닥 칸을 흰색/검정으로 칠하고, 라인 센서는 센서 아래 칸을 읽는다
 // ═══════════════════════════════════════════════════════════════════════════
 const FLOOR_CELL = 5;                 // cm (twin.js FLOOR_CELL과 같아야 함)
-const LINE_SENSOR_FWD = 8.7;          // 로봇 중심에서 라인 센서까지 앞쪽 거리(cm, twin.js LINE_X + 0.3)
+const LINE_SENSOR_FWD = -8.7;         // 로봇 중심에서 라인 센서까지 앞쪽 거리(cm, 음수 = 뒤쪽, twin.js LINE_X - 0.3)
 const LS_FLOOR = 'smars.simFloor';
 const floor = new Map();              // 'ix,iy' → 'black' | 'white'
 let floorBrush = 'off', floorSaveT = null;

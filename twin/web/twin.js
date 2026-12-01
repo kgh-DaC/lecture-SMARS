@@ -519,37 +519,38 @@ function createTwin(containerEl) {
   btLed.position.set(-3.5, 4.95, -1.4);
   robot.add(btLed);
 
-  // ---------- 적외선 라인 센서 (앞쪽 아래, A2 디지털) + 바닥 판정 원판 ----------
-  const LINE_X = 8.4;                       // 로봇 로컬 cm (앞 범퍼 아래 팔 끝, 위에서도 보이게 궤도보다 앞)
+  // ---------- 적외선 라인 센서 (뒤쪽 아래, A2 디지털) + 바닥 판정 원판 ----------
+  // 초음파(앞)와 반대쪽, 뒤 범퍼 아래 팔 끝. 위에서도 보이게 궤도보다 뒤. 아래 오프셋은 모두 바깥(뒤, -x) 기준
+  const LINE_X = -8.4;                      // 로봇 로컬 cm (+x가 앞)
   const lineBoard = mesh(new THREE.BoxGeometry(1.6, 0.15, 1.2), stdMat(COLORS.lineBoard));
   lineBoard.position.set(LINE_X, 1.1, 0);
   robot.add(lineBoard);
   const lineArm = mesh(new THREE.BoxGeometry(3.4, 0.25, 0.5), stdMat(0x3a3f46));
-  lineArm.position.set(LINE_X - 2.2, 1.3, 0);
+  lineArm.position.set(LINE_X + 2.2, 1.3, 0);
   robot.add(lineArm);
   const irGeo = track(new THREE.CylinderGeometry(0.22, 0.22, 0.5, 12));
   const irMats = [stdMat(0x1a1a1a), stdMat(0x2a5a9a, { emissive: 0x2244ff, emissiveIntensity: 0 })];
   [-0.3, 0.3].forEach((z, i) => {
     const e = new THREE.Mesh(irGeo, irMats[i]);
-    e.position.set(LINE_X + 0.3, 0.8, z);
+    e.position.set(LINE_X - 0.3, 0.8, z);
     robot.add(e);
   });
   const lineLedMat = stdMat(0x3a0b0b, { emissive: COLORS.lineLed, emissiveIntensity: 0 });
   const lineLed = new THREE.Mesh(ledGeo, lineLedMat);
   lineLed.scale.setScalar(0.6);
-  lineLed.position.set(LINE_X - 0.5, 1.3, 0.4);
+  lineLed.position.set(LINE_X + 0.5, 1.3, 0.4);
   robot.add(lineLed);
   // 바닥 원판 + 테두리 (센서 바로 아래)
   const lineDiscMat = track(new THREE.MeshStandardMaterial({ color: COLORS.lineWhite, roughness: 0.9, emissive: 0x000000 }));
   const lineDisc = new THREE.Mesh(track(new THREE.CircleGeometry(3.0, 40)), lineDiscMat);
   lineDisc.rotation.x = -Math.PI / 2;
-  lineDisc.position.set(LINE_X + 0.3, 0.08, 0);
+  lineDisc.position.set(LINE_X - 0.3, 0.08, 0);
   lineDisc.visible = false;
   robot.add(lineDisc);
   const lineRingMat = track(new THREE.MeshBasicMaterial({ color: COLORS.lineRingWhite, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
   const lineRing = new THREE.Mesh(track(new THREE.RingGeometry(3.0, 3.9, 48)), lineRingMat);
   lineRing.rotation.x = -Math.PI / 2;
-  lineRing.position.set(LINE_X + 0.3, 0.1, 0);
+  lineRing.position.set(LINE_X - 0.3, 0.1, 0);
   lineRing.visible = false;
   robot.add(lineRing);
   // 판정 라벨
@@ -561,7 +562,7 @@ function createTwin(containerEl) {
   lineLabel.scale.set(8, 2, 1);
   lineLabel.renderOrder = 11;
   lineLabel.visible = false;
-  lineLabel.position.set(LINE_X + 1.5, 8.0, 0);
+  lineLabel.position.set(LINE_X - 1.5, 8.0, 0);
   robot.add(lineLabel);
   let lineLabelText = '';
   function drawLineLabel(text, black) {
