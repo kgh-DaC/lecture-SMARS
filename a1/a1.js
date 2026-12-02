@@ -1187,7 +1187,12 @@ function btPrincipleHTML(){
     </div>
     <div class="explain"><p>문자 하나는 이렇게 한 비트씩 줄지어 나갑니다.</p>
       <ul><li><b style="color:var(--red)">시작 비트</b>(0): "이제 보낸다" 신호</li><li><b>데이터 8비트</b>: 가장 낮은 자리부터</li><li><b style="color:var(--green)">정지 비트</b>(1): "한 글자 끝"</li></ul>
-      <div class="status" id="uartInfo"></div></div>
+      <div class="status" id="uartInfo"></div>
+      <div class="box"><b>보레이트(baud rate)란? — 두 기기가 미리 맞춘 "박자"</b><br>
+        · 보레이트는 <b>1초에 몇 비트를 보내는지</b>(bps)를 정한 약속입니다. ${PINMAP.bt.baud}bps면 1초에 ${PINMAP.bt.baud}비트, 비트 하나의 길이는 1 ÷ ${PINMAP.bt.baud}초 ≈ <b>${Math.round(1e6 / PINMAP.bt.baud)}µs</b>입니다.<br>
+        · UART에는 박자를 알려 주는 <b>시계 선이 없습니다</b>(TX·RX 선뿐). 그래서 받는 쪽은 시작 비트(1→0)를 본 순간부터 "비트 하나 길이"마다 선을 읽어 0/1을 판단합니다. 이 길이를 정하는 것이 보레이트입니다.<br>
+        · 보내는 쪽과 받는 쪽의 보레이트가 다르면 엉뚱한 순간에 비트를 읽어 <b>글자가 깨집니다</b>. 예) ${PINMAP.bt.baud}bps로 보낸 글자를 ${PINMAP.usb.baud}bps로 받으면, 비트 하나를 여러 번 읽어 전혀 다른 글자가 됩니다.<br>
+        · 보레이트가 높을수록 빠르지만 잡음·거리에 약해집니다. HC-05는 공장 기본값이 <b>${PINMAP.bt.baud}bps</b>라서 코드도 <code>.begin(${PINMAP.bt.baud})</code>로 맞추고, USB는 <code>Serial.begin(${PINMAP.usb.baud})</code>을 씁니다. <b>연결마다 양쪽 숫자만 같으면</b> 됩니다.</div></div>
   </div>
   <hr style="border:none;border-top:1px solid var(--border);margin:14px 0">
   <div class="ia">
