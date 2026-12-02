@@ -1213,7 +1213,12 @@ Object.assign(LESSON, {
     topWarn: `<b>모터 전원은 빼고 진행:</b> LED 핀(${LED_PIN})은 오른쪽 모터 DIR(${pin('motorR','DIR')})과 <b>같은 핀</b>입니다. 쉴드에 모터 배터리를 연결하지 않은 채(또는 바퀴를 띄운 채) 실습합니다.`,
     principle: { html: () => m1PrincipleHTML(), init: initM1 },
     wiring: { keys:['led'], resistor:'220Ω',
-      notes: `<div class="box">LED <b>긴 다리(+)</b> → 220Ω 저항 → <b>${LED_PIN}</b>, LED <b>짧은 다리(−)</b> → <b>${pin('led','−')}</b>. 저항은 LED에 너무 큰 전류가 흐르지 않게 막아 줍니다.</div>` },
+      notes: `<div class="box">LED <b>긴 다리(+)</b> → 220Ω 저항 → <b>${LED_PIN}</b>, LED <b>짧은 다리(−)</b> → <b>${pin('led','−')}</b>. 저항은 LED에 너무 큰 전류가 흐르지 않게 막아 줍니다.</div>
+<div class="box"><b>왜 220Ω일까? — 옴의 법칙 V = I × R</b><br>
+${LED_PIN}이 HIGH일 때 핀 전압은 <b>5V</b>, 빨간 LED가 켜질 때 LED 양쪽에 걸리는 전압은 약 <b>2V</b>입니다. 그래서 저항에 걸리는 전압은 5V − 2V = <b>3V</b>입니다.<br>
+· 220Ω일 때 전류: I = V ÷ R = 3V ÷ 220Ω ≈ <b>0.014A = 14mA</b> → LED 권장 전류(약 10~20mA) 안이라 밝고 안전하게 켜집니다.<br>
+· 저항이 없으면: R이 0에 가까워져 I = 3V ÷ (아주 작은 R) → 전류가 너무 커져 LED와 아두이노 핀(최대 약 40mA)이 망가질 수 있습니다.<br>
+· 거꾸로 계산하면: 약 15mA를 흘리고 싶을 때 R = 3V ÷ 0.015A = 200Ω → 가장 가까운 흔한 저항값인 <b>220Ω</b>을 씁니다.</div>` },
     prompt: {
       parts: 'LED 1개 + 220Ω 저항(브레드보드)',
       pinKeys: ['led'],
