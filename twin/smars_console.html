@@ -232,6 +232,30 @@ table.pintable{width:100%;border-collapse:collapse;font-size:.78rem;}
 .pintable td.pn b{font-size:.85rem;}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.74rem;color:var(--muted);justify-content:center;}
 
+/* 하드웨어 구조 (분해도) */
+#smarsXp{width:100%;height:auto;max-width:900px;max-height:82vh;display:block;margin:0 auto;}
+#smarsXp .xp{transform:translate(var(--dx),var(--dy));transition:transform .9s cubic-bezier(.4,0,.2,1),opacity .4s;cursor:default;}
+#smarsXp.assembled .xp{transform:none;}
+#smarsXp .xpall{transition:transform .9s cubic-bezier(.4,0,.2,1);}
+#smarsXp.assembled .xp.inner{opacity:.35;}
+#smarsXp .lbl,#smarsXp .xpguide{transition:opacity .4s;}
+#smarsXp.assembled .lbl,#smarsXp.assembled .xpguide{opacity:0;}
+#smarsXp .xp.hl{filter:drop-shadow(0 0 6px #fff);}
+#smarsXp .xplbl{pointer-events:none;}
+#smarsXp.assembled .xp.inner.hl{opacity:1;}
+#smarsXp.assembled .xp.under{opacity:0;}
+#smarsXp.assembled .xp.under.hl{opacity:.6;}
+#smarsXp .xpn{fill:#0f1117;font-size:11px;font-weight:700;text-anchor:middle;}
+#smarsXp .xpt{fill:#e8eaf6;font-size:13px;}
+#smarsXp .xps{fill:#7a7f99;font-size:10px;}
+.xplist{margin:0;padding-left:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:4px 18px;font-size:.8rem;line-height:1.5;}
+.xplist li{padding:2px 4px;border-radius:6px;}
+.xplist li.hl{background:var(--panel2);}
+.xpsteps{font-size:.8rem;line-height:1.6;}
+.xpsteps summary{cursor:pointer;color:var(--accent);}
+.xpsteps ol{margin:6px 0 0;padding-left:22px;}
+@media (prefers-reduced-motion:reduce){#smarsXp .xp{transition:none;}}
+
 /* 주행 정보 */
 .drivebar{padding:10px 14px;gap:8px;}
 .drivebar h2{margin-right:8px;}
@@ -551,6 +575,274 @@ table.pintable{width:100%;border-collapse:collapse;font-size:.78rem;}
   </section>
 
 </div>
+
+<!-- 3-1. 하드웨어 구조 (분해도) — 핀 연결 앞에서 부품 구성과 조립 순서를 보여 준다 -->
+<section class="card" id="hwCard">
+  <h2>하드웨어 구조 (분해도) <button class="btn sm" id="btnXp" type="button" style="margin-left:auto">조립된 모습 보기</button></h2>
+  <svg id="smarsXp" viewBox="0 0 900 600" role="img" aria-label="SMARS 로봇 등각투상 분해도: 트랙, 바퀴, 섀시, N20 모터, 모터 고정쇠, 9V 배터리, 아두이노 우노, L298P 쉴드, 블루투스 모듈, 초음파 센서, 라인 센서"></svg>
+  <div class="muted" style="text-align:center">앞·왼쪽·위에서 본 등각투상도입니다. 부품에 마우스를 올리거나 아래 목록을 가리키면 해당 부품이 강조됩니다. 버튼으로 분해 ↔ 조립 모습을 바꿀 수 있습니다.</div>
+  <ol class="xplist" id="xpList">
+    <li data-part="1"><b>트랙</b> — 3D 프린트 링크를 <b>1.75mm 필라멘트</b> 조각을 핀처럼 꽂아 잇습니다. 한쪽에 16개씩(무한궤도). 트랙 없이 바퀴만으로도 달릴 수 있습니다.</li>
+    <li data-part="2"><b>바퀴</b> — <b>구동(마스터)</b> 바퀴는 모터 축에 끼워 모터가 돌리고, <b>보조(슬레이브)</b> 바퀴는 섀시의 돌기에 눌러 끼워 자유롭게 돕니다. 트랙이 두 바퀴를 함께 돌립니다.</li>
+    <li data-part="3"><b>섀시</b> — 3D 프린트 몸체. 위쪽 긴 홈 2줄(레일)에 아두이노를 밀어 넣습니다.</li>
+    <li data-part="4"><b>N20 기어 모터 ×2</b> <span class="pins" data-pin-ids="motorL,motorR"></span> — 바퀴 구멍 바로 뒤 칸에 딱 맞게 들어갑니다. 한쪽은 앞바퀴, 다른 쪽은 뒷바퀴를 돌리도록 서로 대각선에 놓입니다. 모터 단자에 빨강(+)·검정(−) 선(약 13cm)을 납땜합니다.</li>
+    <li data-part="5"><b>모터 고정쇠 ×2</b> — 살짝 휘어 모터 바로 위 홈에 끼워 모터를 눌러 줍니다. 모터 선을 먼저 고정쇠 구멍에 통과시켜 두면 깔끔합니다.</li>
+    <li data-part="6"><b>배터리</b> — 두 모터 사이 가운데 칸에 넣습니다. 9V 배터리(스냅 커넥터) 또는 14500 리튬 2개(이 경우 3mm 더 높은 섀시 필요). 쉴드의 VMS·GND 나사 단자에 연결합니다.</li>
+    <li data-part="7"><b>아두이노 우노</b> — 섀시 위 레일에 천천히 밀어 넣습니다. 빡빡하면 억지로 밀지 말고 빼서 다듬어야 섀시가 갈라지지 않습니다.</li>
+    <li data-part="8"><b>L298P 모터 쉴드</b> <span class="pins" data-pin-ids="buz"></span> — 우노 위에 핀이 휘지 않게 꽂습니다. 모터 선은 MA·MB, 배터리 선은 VMS·GND 나사 단자에 조입니다. 한 모터를 두 단자에 나눠 물리지 않습니다(왼쪽 모터 → 한 채널, 오른쪽 모터 → 다른 채널). 원문은 Adafruit 계열 쉴드를 쓰지만 이 로봇은 L298P 쉴드를 씁니다.</li>
+    <li data-part="9"><b>초음파 센서 HC-SR04</b> <span class="pins" data-pin-ids="us"></span> — 앞쪽 마운트에 세워 쉴드의 <code>+ R T G</code> 헤더에 연결합니다.</li>
+    <li data-part="10"><b>블루투스 모듈 (BLE)</b> <span class="pins" data-pin-ids="bt"></span> — HM-10 계열 BLE 모듈을 몸체 위 빈 곳에 고정하고 점퍼선으로 연결합니다.</li>
+    <li data-part="11"><b>적외선 라인 센서</b> <span class="pins" data-pin-ids="line"></span> — 뒤쪽 아래에 바닥을 향하게 답니다. 바닥에서 약 0.5~1.5cm.</li>
+  </ol>
+  <details class="xpsteps">
+    <summary>조립 순서 (원문 16단계 요약)</summary>
+    <ol>
+      <li>3D 부품 출력: 섀시, 바퀴(구동·보조), 트랙 링크, 모터 고정쇠, 센서 마운트.</li>
+      <li>모터 2개에 빨강(+)·검정(−) 선 납땜.</li>
+      <li>모터를 바퀴 구멍 뒤 칸에 끼움 → 배터리를 가운데에 넣음 → 모터 고정쇠로 누름.</li>
+      <li>바퀴 끼우기: 구동 바퀴는 모터 축, 보조 바퀴는 섀시 돌기.</li>
+      <li>모터 시험: 모터 선을 배터리에 잠깐 대어 힘차게 도는지 확인.</li>
+      <li>아두이노를 레일에 밀어 넣고, 그 위에 모터 쉴드를 꽂음.</li>
+      <li>모터 선·배터리 선을 쉴드 나사 단자에 조임.</li>
+      <li>트랙 링크를 필라멘트 핀으로 이어 양쪽에 끼움.</li>
+      <li>초음파·라인 센서·블루투스 모듈을 달고 펌웨어를 올림(아래 핀 연결 참고).</li>
+    </ol>
+  </details>
+  <div class="muted">참고: Instructables <a href="https://www.instructables.com/SMARS-Robot-Arduino-Smart-Robot-Tank-Bluetooth/" target="_blank" rel="noopener">How to Build SMARS Robot – Arduino Smart Robot Tank Bluetooth</a> · SMARS 원 설계 Kevin Thomas (<a href="https://www.thingiverse.com/thing:2662828" target="_blank" rel="noopener">Thingiverse 2662828</a>). 그림은 원문 사진을 옮긴 것이 아니라 이 로봇의 부품(L298P 쉴드·HC-SR04·BLE·라인 센서)에 맞춰 새로 그린 개념도입니다.</div>
+</section>
+<script>
+// SMARS 등각투상 분해도. 부품을 mm 단위 3D 상자·원통으로 정의하고 등각 투영해 SVG로 그린다.
+// 좌표: x = 앞(진행 방향), y = 로봇 왼쪽, z = 위. 보이는 면은 앞(+x)·왼쪽(+y)·위(+z).
+// 형태 참고: SMARS(Kevin Thomas, Thingiverse 2662828) 기본형 chassis-SL, Instructables 조립기. 실측 도면이 아닌 개념도.
+(() => {
+  const svg = document.getElementById('smarsXp'), btn = document.getElementById('btnXp');
+  if (!svg) return;
+  const K = 2.6, CX = Math.cos(Math.PI / 6) * K, SY = Math.sin(Math.PI / 6) * K;
+  const P = (x, y, z) => [(x - y) * CX, (x + y) * SY - z * K];
+  const f1 = v => Math.round(v * 10) / 10;
+  const shade = (hex, f) => {
+    const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * f))));
+    return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+  };
+  const parts = []; let cur;
+  const begin = (part, off, opts = {}) => { cur = { part, off, inner: !!opts.inner, under: !!opts.under, title: opts.title || '', svg: '', pts: [], lbl: '' }; parts.push(cur); };
+  const poly = (pts3, fill, extra = '') => {
+    const pp = pts3.map(p => P(...p)); cur.pts.push(...pp);
+    cur.svg += `<polygon points="${pp.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ')}" fill="${fill}" ${extra}/>`;
+  };
+  const EDGE = 'stroke="#0f1117" stroke-width=".6" stroke-linejoin="round"';
+  // 상자: 보이는 세 면만
+  const box = (x0, y0, z0, x1, y1, z1, col) => {
+    poly([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], shade(col, .86), EDGE);   // 왼쪽 면(+y)
+    poly([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], shade(col, .66), EDGE);   // 앞면(+x)
+    poly([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], shade(col, 1.08), EDGE);  // 윗면
+  };
+  const N = 28;
+  const ring = (fn, r, n = N) => Array.from({ length: n }, (_, i) => fn(r, 2 * Math.PI * i / n));
+  // y축 원통(바퀴·모터 축): 옆면 중 보이는 띠 + 가까운 쪽(+y) 마구리
+  const cylY = (cx, cz, r, y0, y1, col) => {
+    for (let i = 0; i < N; i++) {
+      const a = 2 * Math.PI * i / N, b = 2 * Math.PI * (i + 1) / N, m = (a + b) / 2;
+      if (Math.cos(m) + Math.sin(m) <= 0) continue;
+      const q = (t, y) => [cx + r * Math.cos(t), y, cz + r * Math.sin(t)];
+      poly([q(a, y0), q(b, y0), q(b, y1), q(a, y1)], shade(col, .6 + .3 * Math.max(0, Math.sin(m))), `stroke="${shade(col, .6 + .3 * Math.max(0, Math.sin(m)))}" stroke-width=".5"`);
+    }
+    poly(ring((rr, t) => [cx + rr * Math.cos(t), y1, cz + rr * Math.sin(t)], r), shade(col, .95), EDGE);
+  };
+  const capY = (cx, cz, r, y, fill, extra = '') => poly(ring((rr, t) => [cx + rr * Math.cos(t), y, cz + rr * Math.sin(t)], r), fill, extra);
+  // x축 원통(초음파 송수신부): 가까운 쪽(+x) 마구리
+  const cylX = (cy, cz, r, x0, x1, col) => {
+    for (let i = 0; i < N; i++) {
+      const a = 2 * Math.PI * i / N, b = 2 * Math.PI * (i + 1) / N, m = (a + b) / 2;
+      if (Math.cos(m) + Math.sin(m) <= 0) continue;
+      const q = (t, x) => [x, cy + r * Math.cos(t), cz + r * Math.sin(t)];
+      poly([q(a, x0), q(b, x0), q(b, x1), q(a, x1)], shade(col, .6 + .3 * Math.max(0, Math.sin(m))), `stroke="${shade(col, .6 + .3 * Math.max(0, Math.sin(m)))}" stroke-width=".5"`);
+    }
+    poly(ring((rr, t) => [x1, cy + rr * Math.cos(t), cz + rr * Math.sin(t)], r), shade(col, .8), EDGE);
+    poly(ring((rr, t) => [x1 + .1, cy + rr * Math.cos(t), cz + rr * Math.sin(t)], r * .62), '#555a6e');
+  };
+  // 바퀴: 원통 + 마구리 무늬(구동 = D자 축 구멍, 보조 = 둥근 구멍)
+  const WX = [14, 56], WZ = 16, WR = 13;
+  const wheel = (cx, y0, y1, master) => {
+    cylY(cx, WZ, WR, y0, y1, '#3a3f52');
+    capY(cx, WZ, WR * .72, y1 + .1, 'none', 'stroke="#5b6178" stroke-width="1.2"');
+    for (let i = 0; i < 6; i++) { const t = i * Math.PI / 3 + .3; poly([[cx + 6 * Math.cos(t), y1 + .1, WZ + 6 * Math.sin(t)], [cx + 9.4 * Math.cos(t), y1 + .1, WZ + 9.4 * Math.sin(t)]], 'none', 'stroke="#5b6178" stroke-width="1.4"'); }
+    capY(cx, WZ, master ? 3.4 : 4, y1 + .2, master ? '#f7d94f' : '#0f1117');
+  };
+  // 트랙: 두 바퀴를 감는 고리. 바깥 띠(링크마다 명암) + 가까운 쪽 옆면 고리
+  const track = (y0, y1, part) => {   // part: 'in' = 고리 안쪽 면(바퀴보다 먼저), 'out' = 바깥 띠·옆면
+    const R = 17, r = 14, half = 9, straight = 7;
+    const loop = rad => {
+      const p = [];
+      for (let i = 0; i <= half; i++) { const t = -Math.PI / 2 + Math.PI * i / half; p.push([WX[1] + rad * Math.cos(t), WZ + rad * Math.sin(t)]); }
+      for (let i = 1; i < straight; i++) p.push([WX[1] - (WX[1] - WX[0]) * i / straight, WZ + rad]);
+      for (let i = 0; i <= half; i++) { const t = Math.PI / 2 + Math.PI * i / half; p.push([WX[0] + rad * Math.cos(t), WZ + rad * Math.sin(t)]); }
+      for (let i = 1; i < straight; i++) p.push([WX[0] + (WX[1] - WX[0]) * i / straight, WZ - rad]);
+      return p;
+    };
+    const O = loop(R), I = loop(r), n = O.length;
+    if (part === 'in') for (let i = 0; i < n; i++) {
+      const a = I[i], b = I[(i + 1) % n], nx = b[1] - a[1], nz = -(b[0] - a[0]);
+      if (nx + nz >= 0) continue;   // 안쪽 면은 고리 안을 향하는 쪽만 보인다
+      poly([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], i % 2 ? '#4b5065' : '#3d4254', 'stroke="#0f1117" stroke-width=".5"');
+    }
+    if (part === 'in') return;
+    for (let i = 0; i < n; i++) {
+      const a = O[i], b = O[(i + 1) % n], nx = b[1] - a[1], nz = -(b[0] - a[0]);   // 바깥쪽 법선
+      if (nx + nz <= 0) continue;
+      poly([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], i % 2 ? '#8d93ab' : '#6f758c', 'stroke="#0f1117" stroke-width=".5"');
+    }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      poly([[O[i][0], y1, O[i][1]], [O[j][0], y1, O[j][1]], [I[j][0], y1, I[j][1]], [I[i][0], y1, I[i][1]]], i % 2 ? '#a3a9c2' : '#868ca4', 'stroke="#0f1117" stroke-width=".5"');
+    }
+  };
+  const label = (n, at, dx, dy, text, color, anchor = 'start') => {
+    const [ax, ay] = P(...at), lx = ax + dx, ly = ay + dy;
+    if (n === '') {
+      cur.lbl += `<g class="lbl"><line x1="${f1(ax)}" y1="${f1(ay)}" x2="${f1(lx)}" y2="${f1(ly)}" stroke="#5b6178" stroke-width="1"/><text x="${f1(lx + (anchor === 'end' ? -3 : 3))}" y="${f1(ly + 3.5)}" class="xps" text-anchor="${anchor}">${text}</text></g>`;
+      cur.pts.push([lx + (anchor === 'end' ? -60 : 60), ly]); return;
+    }
+    const tx = anchor === 'end' ? lx - 14 : lx + 14;
+    cur.lbl += `<g class="lbl"><line x1="${f1(ax)}" y1="${f1(ay)}" x2="${f1(lx)}" y2="${f1(ly)}" stroke="#7a7f99" stroke-width="1"/><circle cx="${f1(ax)}" cy="${f1(ay)}" r="2.2" fill="#e8eaf6"/>`
+      + `<circle cx="${f1(lx)}" cy="${f1(ly)}" r="10" fill="${color}"/><text x="${f1(lx)}" y="${f1(ly + 4)}" class="xpn">${n}</text><text x="${f1(tx)}" y="${f1(ly + 4.5)}" class="xpt" text-anchor="${anchor}">${text}</text></g>`;
+    cur.pts.push([lx + (anchor === 'end' ? -150 : 150), ly], [lx - 12, ly - 12], [lx, ly + 12]);
+  };
+
+  // 치수(mm): 섀시 x 0~70, y 6~62, z 4~34 / 바퀴 지름 26 / 우노 68.6×53.4
+  const CH = '#f2b33d', GREY = '#aeb3c4';
+
+  begin('1', [0, -30, 0], { title: '① 트랙(오른쪽)' }); track(-10, 6, 'in');
+  begin('2', [0, -15, 0], { title: '② 오른쪽 바퀴: 앞 = 보조, 뒤 = 구동(오른쪽 모터)' });
+  wheel(WX[0], -8, 4.5, true); wheel(WX[1], -8, 4.5, false);
+  begin('1', [0, -30, 0], { title: '① 트랙(오른쪽)' }); track(-10, 6, 'out');
+
+  begin('3', [0, 0, 0], { title: '③ 섀시: 3D 프린트 몸체(위가 열린 상자)' });
+  box(0, 6, 4, 70, 62, 6.5, CH); box(0, 6, 6.5, 2.5, 62, 34, CH); box(0, 6, 6.5, 70, 8.5, 34, CH);
+  poly([[3, 7.3, 34.05], [66, 7.3, 34.05]], 'none', 'stroke="#7a5a12" stroke-width="1.4"');
+  const chassisBack = cur;
+
+  // 모터는 배터리와 겹치지 않게 배터리 양옆(화면 기준 왼쪽·오른쪽)으로 펼쳐 보여 준다
+  begin('4', [-34, 34, 50], { inner: true, title: '④ N20 기어 모터(뒤 끝, 오른쪽 뒷바퀴를 돌림): 축이 오른쪽 벽 구멍으로 나간다' });
+  cylY(WX[0], WZ, 1.5, 4, 13, '#e8eaf6'); box(8, 13, 11, 20, 20, 21, '#d9b44a'); box(8, 20, 11, 20, 40, 21, '#c9ccd6'); box(10, 40, 13, 18, 41.5, 19, '#8a6a2a');
+  label(4, [8, 40, 16], -40, 16, 'N20 기어 모터 (뒤)', '#c9ccd6', 'end');
+
+  begin('6', [0, 0, 50], { inner: true, title: '⑥ 9V 배터리: 두 모터 사이 가운데' });
+  // 9V 사각 건전지(26.5×48.5×17.5mm)를 눕혀 길이 방향이 좌우(y)로. 단자 쪽(+y)이 보이는 면이다
+  box(22, 8, 6.5, 48.5, 53.5, 24, '#2b2e3a');                 // 몸통
+  box(22, 53.5, 6.5, 48.5, 56.5, 24, '#b9bdc9');              // 단자 쪽 금속 캡
+  poly([[22, 15, 24.05], [48.5, 15, 24.05], [48.5, 46, 24.05], [22, 46, 24.05]], '#d9a43a', EDGE);   // 윗면 라벨 띠
+  poly([[48.55, 15, 6.5], [48.55, 46, 6.5], [48.55, 46, 24], [48.55, 15, 24]], '#a87d2a', EDGE);     // 앞면 라벨 띠
+  { // 윗면에 눕힌 글씨(등각 행렬)
+    const [ox, oy] = P(35.25, 30.5, 24.06), u = [CX / K, SY / K], v = [-CX / K, SY / K];   // 글씨 가로 = +x, 글씨 아래 = +y
+    cur.svg += `<text transform="matrix(${f1(u[0] * 100) / 100},${f1(u[1] * 100) / 100},${f1(v[0] * 100) / 100},${f1(v[1] * 100) / 100},${f1(ox)},${f1(oy)})" y="5" fill="#22252f" font-size="15" font-weight="800" text-anchor="middle">9V</text>`;
+  }
+  cylY(29, 15.25, 3.8, 56.5, 58.5, '#8d93ab'); capY(29, 15.25, 2.2, 58.6, '#2b2e3a');   // − 단자(육각 소켓)
+  cylY(41.5, 15.25, 2.6, 56.5, 59.5, '#e8eaf6');                                       // + 단자(둥근 돌기)
+  { const t = (x, z, c) => { const [px, py] = P(x, 56.6, z); cur.svg += `<text x="${f1(px)}" y="${f1(py + 3)}" fill="#22252f" font-size="9" font-weight="800" text-anchor="middle">${c}</text>`; };
+    t(35, 21.5, '−'); t(46, 21.5, '+'); }
+  label(6, [22, 53, 12], -50, 14, '9V 배터리', '#d9a43a', 'end');
+
+  begin('4', [44, -44, 104], { inner: true, title: '④ N20 기어 모터(앞 끝, 왼쪽 앞바퀴를 돌림): 축이 왼쪽 벽 구멍으로 나간다' });
+  box(52, 28.5, 13, 60, 30, 19, '#8a6a2a'); box(50, 30, 11, 62, 50, 21, '#c9ccd6'); box(50, 50, 11, 62, 57, 21, '#d9b44a'); cylY(WX[1], WZ, 1.5, 57, 64, '#e8eaf6');
+  label(4, [62, 44, 16], 40, 22, 'N20 기어 모터 (앞)', '#c9ccd6');
+
+  begin('5', [0, 0, 92], { inner: true, title: '⑤ 모터 고정쇠 2개: 살짝 휘어 모터 위 홈에 끼움' });
+  for (const x of [6, 48]) { box(x, 9, 20, x + 2.5, 11.5, 24.5, GREY); box(x, 55, 20, x + 2.5, 57.5, 24.5, GREY); box(x, 9, 22, x + 16, 57.5, 24.5, GREY); box(x + 5, 16, 24.5, x + 11, 50, 26, shade(GREY, 1.1)); }
+  label(5, [6, 57.5, 23], -60, -6, '모터 고정쇠 ×2', GREY, 'end');
+
+  // 섀시 앞·왼쪽 벽(안쪽 부품보다 나중에 그려 가린다)
+  cur = chassisBack; const cf = { ...chassisBack, svg: '', pts: [], lbl: '' }; parts.push(cf); cur = cf;
+  box(0, 59.5, 6.5, 70, 62, 34, CH); box(67.5, 6, 6.5, 70, 62, 34, CH);
+  for (const x of WX) capY(x, WZ, 4.5, 62.1, shade(CH, .55));
+  poly([[3, 60.8, 34.05], [66, 60.8, 34.05]], 'none', 'stroke="#7a5a12" stroke-width="1.4"');
+  label(3, [70, 40, 8], 90, 64, '섀시 (위쪽 레일 2줄)', CH);
+
+  begin('1', [0, 64, 0], { title: '① 트랙(왼쪽)' }); track(62, 78, 'in');
+  begin('2', [0, 34, 0], { title: '② 왼쪽 바퀴: 앞 = 구동(왼쪽 모터), 뒤 = 보조' });
+  wheel(WX[0], 63.5, 76, false); wheel(WX[1], 63.5, 76, true);
+  label(2, [56, 76, 4], 34, 44, '바퀴 (노랑 축 = 구동)', '#4f8ef7');
+  begin('1', [0, 64, 0], { title: '① 트랙(왼쪽): 링크를 1.75mm 필라멘트로 연결' }); track(62, 78, 'out');
+  label(1, [14, 78, -1], -20, 36, '트랙 (한쪽 링크 16개)', '#9aa0b8', 'end');
+
+  // 라인 센서: 섀시 뒤쪽 아래에 바닥을 향해 단다. 분해 상태에서는 가려지지 않게 왼쪽 빈 곳으로 빼고, 조립 상태에서는 섀시 밑이라 숨긴다(가리킬 때만 반투명)
+  begin('11', [-62, 34, 4], { inner: true, under: true, title: '⑪ 적외선 라인 센서(TCRT5000 모듈): 뒤쪽 아래, 적외선 LED·수광부가 바닥을 향함' });
+  box(17, 29, -2.5, 21, 33, 1.5, '#22252f'); box(17, 35, -2.5, 21, 39, 1.5, '#d9dbe6');   // 아래로 향한 LED(검정 = 수광, 흰색 = 발광)
+  box(-8, 27, 1.5, 22, 41, 3, '#b48cf7');                                              // 기판
+  box(4, 30, 3, 10, 38, 5, '#2a2d3a');                                                 // 비교기 칩
+  box(-6, 34, 3, 0, 40, 9, '#2b5fd9'); poly([[-3, 35, 9.05], [-3, 39, 9.05]], 'none', 'stroke="#e8eaf6" stroke-width="1.2"');   // 감도 가변저항
+  for (const y of [29, 32, 35]) box(-8, y, 3, -6.5, y + 1.5, 10, '#d9b44a');          // VCC·GND·DO 핀
+  label(11, [-8, 34, 6], -50, -18, '라인 센서 (바닥 향함)', '#b48cf7', 'end');
+
+  begin('7', [0, 0, 128], { title: '⑦ 아두이노 우노: 섀시 위 레일에 밀어 넣음' });
+  box(1, 7, 36, 69.6, 60.4, 37.6, '#1f8a9a');
+  box(-6, 38, 37.6, 10, 50, 48.5, '#c9ccd6'); box(-2, 9, 37.6, 12, 18, 48.5, '#22252f');
+  box(18, 8, 37.6, 66, 10.5, 46, '#22252f'); box(28, 56.5, 37.6, 66, 59, 46, '#22252f'); box(30, 26, 37.6, 58, 33, 41, '#2a2d3a');
+  label(7, [1, 60.4, 37], -60, -4, '아두이노 우노', '#1f8a9a', 'end');
+
+  begin('8', [0, 0, 170], { title: '⑧ L298P 모터 쉴드: 우노 위에 꽂음(모터·전원 나사 단자, 부저, 초음파 헤더)' });
+  box(1, 7, 49, 69.6, 60.4, 50.6, '#b03a3a');
+  box(3, 10, 50.6, 11, 56, 59, '#2b5fd9');
+  for (const y of [15, 24, 33, 42, 51]) poly(ring((rr, t) => [7 + rr * Math.cos(t), y + rr * Math.sin(t), 59.05], 2, 12), '#c9ccd6', EDGE);
+  box(28, 24, 50.6, 34, 42, 67, '#c9ccd6'); box(34, 27, 50.6, 37, 39, 60, '#22252f');
+  box(50, 12, 50.6, 60, 22, 58, '#22252f'); box(60, 44, 50.6, 62.5, 56, 58, '#f7d94f');
+  label(8, [69.6, 30, 50], 70, 16, 'L298P 모터 쉴드', '#b03a3a');
+  begin('8', [0, 0, 170]);
+  label('', [7, 33, 59], -40, -22, '나사 단자', '#2b5fd9', 'end');
+  label('', [28, 24, 67], -16, -26, 'L298P 칩·방열판', '#c9ccd6', 'end');
+  label('', [55, 17, 58], 18, -36, '부저(D4)', '#22252f');
+  label('', [61, 50, 58], 46, -4, '+ R T G', '#f7d94f');
+
+  begin('10', [0, 0, 215], { title: '⑩ 블루투스 모듈(BLE): 몸체 위 빈 곳에 고정, 점퍼선으로 A0·A1' });
+  box(42, 36, 60, 62, 54, 61.6, '#4fd1e0'); box(44, 40, 61.6, 52, 50, 63, '#22252f');
+  label(10, [62, 45, 61], 60, -8, '블루투스 (BLE)', '#4fd1e0');
+
+  begin('9', [50, 0, 14], { title: '⑨ 초음파 센서 HC-SR04: 앞쪽 마운트에 세움' });
+  box(70, 10, 8, 72.5, 58, 36, CH);
+  box(72.5, 12, 10, 74, 57, 32, '#2b5fd9');
+  cylX(23, 21, 8, 74, 86, '#c9ccd6'); cylX(46, 21, 8, 74, 86, '#c9ccd6');
+  label(9, [86, 34, 29], 34, -26, '초음파 센서 + 마운트', '#2b5fd9');
+
+  // 분해 위치(화면 px)로 바꿔 그리기
+  const offPx = o => { const a = P(0, 0, 0), b = P(...o); return [b[0] - a[0], b[1] - a[1]]; };
+  let mn = [1e9, 1e9], mx = [-1e9, -1e9], amn = [1e9, 1e9], amx = [-1e9, -1e9];
+  const guides = [];
+  const groups = parts.map(p => {
+    const [dx, dy] = offPx(p.off);
+    for (const q of p.pts) {
+      mn = [Math.min(mn[0], q[0] + dx), Math.min(mn[1], q[1] + dy)]; mx = [Math.max(mx[0], q[0] + dx), Math.max(mx[1], q[1] + dy)];
+      amn = [Math.min(amn[0], q[0]), Math.min(amn[1], q[1])]; amx = [Math.max(amx[0], q[0]), Math.max(amx[1], q[1])];
+    }
+    p.css = `--dx:${f1(dx)}px;--dy:${f1(dy)}px`;
+    return `<g class="xp${p.inner ? ' inner' : ''}${p.under ? ' under' : ''}" data-part="${p.part}" style="${p.css}">${p.title ? `<title>${p.title}</title>` : ''}${p.svg}</g>`;
+  });
+  // 조립 방향 안내선: 쌓는 부품은 섀시 중심으로, 바퀴·트랙·센서는 제자리로
+  for (const [o, at] of [[[0, 0, 215], [52, 45, 60]], [[0, 0, 50], [35, 33, 15]], [[44, -44, 104], [56, 40, 16]], [[-34, 34, 50], [14, 30, 16]], [[0, 64, 0], [35, 78, 16]], [[0, -30, 0], [35, -10, 16]], [[50, 0, 14], [86, 34, 21]], [[-62, 34, 4], [7, 34, 1]]]) {
+    const a = P(...at), b = P(at[0] + o[0], at[1] + o[1], at[2] + o[2]);
+    guides.push(`<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}"/>`);
+  }
+  const pad = 16, W = mx[0] - mn[0] + 2 * pad, H = mx[1] - mn[1] + 2 * pad;
+  svg.setAttribute('viewBox', `${f1(mn[0] - pad)} ${f1(mn[1] - pad)} ${f1(W)} ${f1(H)}`);
+  // 조립 상태: 조립된 로봇이 그림 가운데에 크게 오도록 확대
+  const ac = [(amn[0] + amx[0]) / 2, (amn[1] + amx[1]) / 2], vc = [mn[0] - pad + W / 2, mn[1] - pad + H / 2];
+  const s = Math.min(W / (amx[0] - amn[0] + 30), H / (amx[1] - amn[1] + 30), 2.6);
+  svg.innerHTML = `<style>#smarsXp.assembled .xpall{transform:translate(${f1(vc[0])}px,${f1(vc[1])}px) scale(${f1(s)}) translate(${f1(-ac[0])}px,${f1(-ac[1])}px);}</style>`
+    + `<g class="xpguide" stroke="#3a3f55" stroke-width="1.4" stroke-dasharray="4 5" fill="none">${guides.join('')}</g>`
+    + `<g class="xpall">${groups.join('')}${parts.filter(p => p.lbl).map(p => `<g class="xp xplbl" style="${p.css}">${p.lbl}</g>`).join('')}</g>`;
+
+  btn.addEventListener('click', () => {
+    const on = svg.classList.toggle('assembled');
+    btn.textContent = on ? '분해도 보기' : '조립된 모습 보기';
+  });
+  const items = document.querySelectorAll('#xpList li');
+  const hl = part => {
+    svg.querySelectorAll('.xp').forEach(g => g.classList.toggle('hl', part != null && g.dataset.part === part));
+    items.forEach(li => li.classList.toggle('hl', part != null && li.dataset.part === part));
+  };
+  svg.querySelectorAll('.xp').forEach(g => { g.addEventListener('mouseenter', () => hl(g.dataset.part)); g.addEventListener('mouseleave', () => hl(null)); });
+  items.forEach(li => { li.addEventListener('mouseenter', () => hl(li.dataset.part)); li.addEventListener('mouseleave', () => hl(null)); });
+})();
+</script>
 
 <!-- 4. 핀 연결 -->
 <section class="card">
