@@ -35,6 +35,9 @@ const TRACK_GAP = 7.6;        // 좌우 궤도 중심 간격 (cm)
 const WHEEL_R = 1.7;
 const WHEEL_X = 3.9;          // 앞/뒤 바퀴 x 위치 (±)
 const LINK_COUNT = 30;
+const LINK_T = 0.35;          // 궤도 링크 두께 (cm)
+const TRACK_R = WHEEL_R + 0.2; // 궤도 중심선 반지름
+const AXLE_Y = TRACK_R + LINK_T / 2 + 0.05; // 바퀴 축 높이: 아래쪽 궤도 바깥면이 바닥(타일 포함) 바로 위에 오게
 const S = 0.5;                // 월드 축척: 1cm -> 0.5 단위
 const MAX_CONE_LEN = 200;     // 콘 최대 표시 길이 (로봇 로컬 cm)
 const CONE_HALF_ANGLE = THREE.MathUtils.degToRad(15);
@@ -273,7 +276,7 @@ function createTwin(containerEl) {
 
   // 궤도/바퀴/모터 (좌/우)
   const sides = {};
-  const linkGeo = track(new THREE.BoxGeometry(0.9, 0.35, 1.9));
+  const linkGeo = track(new THREE.BoxGeometry(0.9, LINK_T, 1.9));
   const trackMat = stdMat(COLORS.track, { roughness: 0.9 });
   const wheelMat = stdMat(COLORS.wheel);
   const spokeMat = stdMat(0x8a5a10);
@@ -287,13 +290,13 @@ function createTwin(containerEl) {
   const gearboxGeo = track(new THREE.BoxGeometry(1.2, 1.2, 0.9));
 
   const straightLen = WHEEL_X * 2;
-  const trackR = WHEEL_R + 0.2;
+  const trackR = TRACK_R;
   const pathLen = 2 * straightLen + 2 * Math.PI * trackR;
 
   // s(0..pathLen) -> {x,y,angle}: 위쪽 직선(뒤→앞), 앞 반원(아래로), 아래 직선(앞→뒤), 뒤 반원(위로)
   function pathPoint(s) {
     s = ((s % pathLen) + pathLen) % pathLen;
-    const cy = WHEEL_R;
+    const cy = AXLE_Y;
     const arc = Math.PI * trackR;
     if (s < straightLen) {
       return { x: -WHEEL_X + s, y: cy + trackR, a: 0 };
@@ -321,7 +324,7 @@ function createTwin(containerEl) {
     const wheels = [];
     for (const wx of [-WHEEL_X, 0, WHEEL_X]) {
       const wg = new THREE.Group();
-      wg.position.set(wx, WHEEL_R, 0);
+      wg.position.set(wx, AXLE_Y, 0);
       const small = wx === 0;
       const w = new THREE.Mesh(wheelGeo, wheelMat);
       if (small) w.scale.set(0.75, 0.75, 1);
@@ -353,9 +356,9 @@ function createTwin(containerEl) {
     const motorMatSide = motorMat.clone();
     track(motorMatSide);
     const motor = new THREE.Mesh(motorGeo, motorMatSide);
-    motor.position.set(-WHEEL_X, WHEEL_R, z + inward * 2.3);
+    motor.position.set(-WHEEL_X, AXLE_Y, z + inward * 2.3);
     const gearbox = new THREE.Mesh(gearboxGeo, stdMat(0xd8c070));
-    gearbox.position.set(-WHEEL_X, WHEEL_R, z + inward * 1.0);
+    gearbox.position.set(-WHEEL_X, AXLE_Y, z + inward * 1.0);
     robot.add(motor, gearbox);
     emissiveMats.push(motorMatSide);
 
@@ -874,7 +877,7 @@ function createTwin(containerEl) {
       sd.motorMat.emissive.setHex(COLORS.motorGlow);
       sd.motorMat.emissiveIntensity = running ? 0.5 + 0.6 * Math.min(1, Math.abs(state[side]) / 100) : 0;
       // 구동 중 약간 진동
-      sd.motor.position.y = WHEEL_R + (running ? Math.sin(elapsed * 90) * 0.03 : 0);
+      sd.motor.position.y = AXLE_Y + (running ? Math.sin(elapsed * 90) * 0.03 : 0);
     }
 
     // 차체 위치/방향은 setState({pose})로만 바뀐다. 격자는 월드 고정이고 칸 단위로만 스냅.
